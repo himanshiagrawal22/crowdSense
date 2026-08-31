@@ -1,9 +1,12 @@
 import cv2
 
+from risk import RiskManager
 from zones import ZoneManager, ZoneTransitionManager
 from trajectory import TrajectoryManager
 from detector import PersonDetector
 from tracker import PersonTracker
+from person_risk import PersonRiskManager
+from safe_direction import SafeDirectionManager
 
 
 VIDEO_PATH = "../data/crowd.mp4"
@@ -13,6 +16,9 @@ VIDEO_PATH = "../data/crowd.mp4"
 detector = PersonDetector(confidence=0.5)
 tracker = PersonTracker()
 trajectory_manager = TrajectoryManager()
+risk_manager = RiskManager()
+person_risk_manager = PersonRiskManager()
+safe_direction_manager = SafeDirectionManager()
 
 
 cap = cv2.VideoCapture(VIDEO_PATH)
@@ -34,7 +40,7 @@ zone_manager = ZoneManager(
     frame_height
 )
 
-# Track zone changes for each person
+# Track zone changes
 zone_transition_manager = ZoneTransitionManager()
 
 
@@ -58,11 +64,11 @@ while True:
         frame
     )
 
-    # Store centers of people in current frame
     person_centers = []
+    tracked_people = []
 
     # --------------------------------
-    # STEP 3: Trajectory + Direction
+    # STEP 3: Collect Person Information
     # --------------------------------
     for track in tracks:
 
@@ -89,10 +95,9 @@ while True:
             bbox
         )
 
-        # Save center for zone counting
         person_centers.append(center)
 
-        # Calculate current zone
+        # Current camera zone
         current_zone = zone_manager.get_zone(center)
 
         # Detect zone transition
@@ -101,10 +106,77 @@ while True:
             current_zone
         )
 
-        # Calculate movement direction
+        # Movement direction
         direction = trajectory_manager.get_direction(
             track_id
         )
+
+        # Save person's data temporarily
+        tracked_people.append({
+            "track_id": track_id,
+            "bbox": bbox,
+            "center": center,
+            "current_zone": current_zone,
+            "zone_status": zone_status,
+            "direction": direction
+        })
+
+    # --------------------------------
+    # STEP 4: Zone Person Count
+    # --------------------------------
+    zone_counts = zone_manager.count_people(
+        person_centers
+    )
+
+    # --------------------------------
+    # STEP 5: Zone Risk Calculation
+    # --------------------------------
+    zone_risks = risk_manager.calculate_all_zones(
+        zone_counts
+    )
+
+    # --------------------------------
+    # STEP 6: Person Risk + Safe Direction
+    # --------------------------------
+    for person in tracked_people:
+
+        track_id = person["track_id"]
+
+        left, top, right, bottom = person["bbox"]
+
+        center = person["center"]
+        current_zone = person["current_zone"]
+        direction = person["direction"]
+
+        # Person-specific risk
+        person_risk_info = (
+            person_risk_manager.calculate_person_risk(
+                current_zone,
+                direction,
+                zone_risks
+            )
+        )
+
+        target_zone = person_risk_info["target_zone"]
+        person_risk = person_risk_info["risk"]
+
+        # Safe direction recommendation
+        safe_info = safe_direction_manager.recommend(
+            current_zone,
+            direction,
+            zone_risks
+        )
+
+        safe_direction = safe_info["safe_direction"]
+        safe_zone = safe_info["safe_zone"]
+
+        # Only warn when person is moving toward HIGH risk
+        if person_risk == "HIGH":
+            recommendation = (
+                f"SAFE:{safe_direction}->{safe_zone}"
+            )
+        else:
+            recommendation = "SAFE:Continue"
 
         # Draw bounding box
         cv2.rectangle(
@@ -115,13 +187,16 @@ while True:
             2
         )
 
-        # Show ID + direction + zone status
+        # Show person information
         cv2.putText(
             frame,
-            f"ID:{track_id} {direction} | {zone_status}",
+            f"ID:{track_id} {direction} | "
+            f"{current_zone} | "
+            f"Risk:{person_risk} | "
+            f"{recommendation}",
             (left, max(top - 10, 20)),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.6,
+            0.48,
             (0, 255, 0),
             2
         )
@@ -135,12 +210,11 @@ while True:
             -1
         )
 
-        # Get trajectory
+        # Draw trajectory
         trajectory = trajectory_manager.get_trajectory(
             track_id
         )
 
-        # Draw trajectory
         for i in range(1, len(trajectory)):
 
             cv2.line(
@@ -152,20 +226,10 @@ while True:
             )
 
     # --------------------------------
-    # STEP 4: Zone Person Count
+    # STEP 7: Draw Camera Zones + Risk
     # --------------------------------
-
-    zone_counts = zone_manager.count_people(
-        person_centers
-    )
-
-    # --------------------------------
-    # STEP 5: Draw Camera Zones
-    # --------------------------------
-
     for zone_name, (x1, y1, x2, y2) in zone_manager.zones.items():
 
-        # Draw zone boundary
         cv2.rectangle(
             frame,
             (x1, y1),
@@ -176,10 +240,14 @@ while True:
 
         count = zone_counts[zone_name]
 
-        # Show zone name + person count
+        risk_info = zone_risks[zone_name]
+
+        risk_level = risk_info["risk"]
+        occupancy_ratio = risk_info["occupancy_ratio"]
+
         cv2.putText(
             frame,
-            f"{zone_name}: {count} people",
+            f"{zone_name}: {count} people | Risk: {risk_level}",
             (x1 + 20, 40),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
@@ -187,10 +255,19 @@ while True:
             2
         )
 
-    # --------------------------------
-    # STEP 6: Resize only for display
-    # --------------------------------
+        cv2.putText(
+            frame,
+            f"Occupancy: {occupancy_ratio * 100:.0f}%",
+            (x1 + 20, 75),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.65,
+            (255, 255, 255),
+            2
+        )
 
+    # --------------------------------
+    # STEP 8: Resize only for display
+    # --------------------------------
     display_frame = cv2.resize(
         frame,
         None,
@@ -199,7 +276,7 @@ while True:
     )
 
     cv2.imshow(
-        "CrowdSense - Zones + Tracking",
+        "CrowdSense - Safe Direction Recommendation",
         display_frame
     )
 
