@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>CrowdSense Dashboard</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+</head>
+
+
+<body>
+
+
+<!-- =======================================================
+     TOP HEADER
+======================================================= -->
+
+<header class="topbar">
+
+    <div class="brand">
+
+        <div class="brand-icon">
+            CS
+        </div>
+
+        <div>
+
+            <h1>
+                CrowdSense
+            </h1>
+
+            <p>
+                Real-Time Crowd Monitoring & Risk-Aware Navigation
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="live-status">
+
+        <span class="live-dot"></span>
+
+        LIVE MONITORING
+
+    </div>
+
+</header>
+
+
+
+<!-- =======================================================
+     MAIN DASHBOARD
+======================================================= -->
+
+<main class="dashboard">
+
+
+    <!-- ===================================================
+         LIVE VIDEO
+    =================================================== -->
+
+    <section class="panel video-panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <span class="eyebrow">
+                    CAMERA ANALYTICS
+                </span>
+
+                <h2>
+                    Live Crowd Monitoring
+                </h2>
+
+            </div>
+
+
+            <span class="camera-status">
+                RT-DETR + DeepSORT
+            </span>
+
+        </div>
+
+
+        <div class="video-container">
+
+            <img
+                class="live-video"
+                src="{{ url_for('video_feed') }}"
+                alt="CrowdSense Live Crowd Monitoring"
+            >
+
+        </div>
+
+    </section>
+
+
+
+    <!-- ===================================================
+         CROWD RISK
+    =================================================== -->
+
+    <section class="panel risk-panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <span class="eyebrow">
+                    LIVE ANALYSIS
+                </span>
+
+                <h2>
+                    Crowd Risk
+                </h2>
+
+            </div>
+
+        </div>
+
+
+        <div class="risk-grid">
+
+
+            <!-- ZONE A -->
+
+            <div
+                class="risk-card low"
+                id="zone-a-card"
+            >
+
+                <div class="risk-card-header">
+
+                    <span>
+                        Zone A
+                    </span>
+
+                    <strong id="zone-a-risk">
+                        LOW Risk
+                    </strong>
+
+                </div>
+
+
+                <div class="risk-number">
+
+                    <span id="zone-a-count">
+                        0
+                    </span>
+
+                    <small>
+                        people
+                    </small>
+
+                </div>
+
+
+                <div class="occupancy-row">
+
+                    <span>
+                        Occupancy
+                    </span>
+
+                    <span id="zone-a-occupancy">
+                        0%
+                    </span>
+
+                </div>
+
+
+                <div class="progress-track">
+
+                    <div
+                        class="progress-fill"
+                        id="zone-a-progress"
+                        style="width: 0%;"
+                    ></div>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- ZONE B -->
+
+            <div
+                class="risk-card low"
+                id="zone-b-card"
+            >
+
+                <div class="risk-card-header">
+
+                    <span>
+                        Zone B
+                    </span>
+
+                    <strong id="zone-b-risk">
+                        LOW Risk
+                    </strong>
+
+                </div>
+
+
+                <div class="risk-number">
+
+                    <span id="zone-b-count">
+                        0
+                    </span>
+
+                    <small>
+                        people
+                    </small>
+
+                </div>
+
+
+                <div class="occupancy-row">
+
+                    <span>
+                        Occupancy
+                    </span>
+
+                    <span id="zone-b-occupancy">
+                        0%
+                    </span>
+
+                </div>
+
+
+                <div class="progress-track">
+
+                    <div
+                        class="progress-fill"
+                        id="zone-b-progress"
+                        style="width: 0%;"
+                    ></div>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- ZONE C -->
+
+            <div
+                class="risk-card low"
+                id="zone-c-card"
+            >
+
+                <div class="risk-card-header">
+
+                    <span>
+                        Zone C
+                    </span>
+
+                    <strong id="zone-c-risk">
+                        LOW Risk
+                    </strong>
+
+                </div>
+
+
+                <div class="risk-number">
+
+                    <span id="zone-c-count">
+                        0
+                    </span>
+
+                    <small>
+                        people
+                    </small>
+
+                </div>
+
+
+                <div class="occupancy-row">
+
+                    <span>
+                        Occupancy
+                    </span>
+
+                    <span id="zone-c-occupancy">
+                        0%
+                    </span>
+
+                </div>
+
+
+                <div class="progress-track">
+
+                    <div
+                        class="progress-fill"
+                        id="zone-c-progress"
+                        style="width: 0%;"
+                    ></div>
+
+                </div>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+
+    <!-- ===================================================
+         SELECTED PERSON
+    =================================================== -->
+
+    <section class="panel person-panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <span class="eyebrow">
+                    PERSON-SPECIFIC ANALYSIS
+                </span>
+
+                <h2>
+                    Selected Person
+                </h2>
+
+            </div>
+
+
+            <div class="person-selector">
+
+
+                <select
+                    id="person-selector"
+                    aria-label="Select tracked person"
+                >
+
+                    <option value="AUTO">
+                        AUTO - Highest Risk
+                    </option>
+
+                </select>
+
+
+                <span
+                    class="person-id"
+                    id="person-id"
+                >
+                    ID #--
+                </span>
+
+
+            </div>
+
+        </div>
+
+
+
+        <div class="person-details">
+
+
+            <div class="detail-item">
+
+                <span>
+                    Current Zone
+                </span>
+
+                <strong id="current-zone">
+                    --
+                </strong>
+
+            </div>
+
+
+            <div class="detail-item">
+
+                <span>
+                    Movement
+                </span>
+
+                <strong id="movement">
+                    --
+                </strong>
+
+            </div>
+
+
+            <div class="detail-item">
+
+                <span>
+                    Target Zone
+                </span>
+
+                <strong id="target-zone">
+                    --
+                </strong>
+
+            </div>
+
+
+            <div class="detail-item">
+
+                <span>
+                    Person Risk
+                </span>
+
+                <strong id="person-risk">
+                    --
+                </strong>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+
+    <!-- ===================================================
+         IMMEDIATE SAFE DIRECTION
+    =================================================== -->
+
+    <section class="panel direction-panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <span class="eyebrow">
+                    CAMERA-LEVEL GUIDANCE
+                </span>
+
+                <h2>
+                    Immediate Safe Direction
+                </h2>
+
+            </div>
+
+        </div>
+
+
+        <div class="direction-content">
+
+
+            <div
+                class="direction-arrow"
+                id="direction-arrow"
+            >
+                •
+            </div>
+
+
+            <div class="direction-information">
+
+                <span>
+                    Recommended Movement
+                </span>
+
+                <strong id="safe-direction">
+                    --
+                </strong>
+
+
+                <p>
+                    Recommended Zone:
+                    <span id="safe-zone">
+                        --
+                    </span>
+                </p>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+
+    <!-- ===================================================
+         GLOBAL SAFE ROUTE
+    =================================================== -->
+
+    <section class="panel navigation-panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <span class="eyebrow">
+                    VENUE-LEVEL CROWD-AWARE A*
+                </span>
+
+                <h2>
+                    Global Safe Route
+                </h2>
+
+            </div>
+
+
+            <span class="route-status">
+
+                Route:
+
+                <strong id="route-status-text">
+                    --
+                </strong>
+
+            </span>
+
+        </div>
+
+
+
+        <!-- ===============================================
+             VENUE GRAPH
+        ================================================ -->
+
+       <div class="venue-graph">
+
+    <svg
+        class="route-edges"
+        viewBox="0 0 700 260"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+    >
+        <line id="edge-a-b" class="map-edge" x1="80" y1="70" x2="250" y2="70" />
+        <line id="edge-b-c" class="map-edge" x1="250" y1="70" x2="420" y2="70" />
+        <line id="edge-c-exit" class="map-edge" x1="420" y1="70" x2="610" y2="70" />
+
+        <line id="edge-a-d" class="map-edge" x1="80" y1="70" x2="160" y2="200" />
+        <line id="edge-d-e" class="map-edge" x1="160" y1="200" x2="450" y2="200" />
+        <line id="edge-e-exit" class="map-edge" x1="450" y1="200" x2="610" y2="70" />
+
+        <line id="edge-b-e" class="map-edge" x1="250" y1="70" x2="450" y2="200" />
+        <line id="edge-c-e" class="map-edge" x1="420" y1="70" x2="450" y2="200" />
+    </svg>
+
+    <div class="graph-caption top-caption">
+        Main Corridor
+    </div>
+
+    <div class="graph-caption bottom-caption">
+        Alternate Safe Corridor
+    </div>
+
+    <div class="graph-node node-a" id="map-node-a">A</div>
+    <div class="graph-node node-b" id="map-node-b">B</div>
+    <div class="graph-node node-c" id="map-node-c">C</div>
+    <div class="graph-node node-d" id="map-node-d">D</div>
+    <div class="graph-node node-e" id="map-node-e">E</div>
+    <div class="graph-node exit-node" id="map-node-exit">EXIT</div>
+
+</div>
+
+
+        <!-- ===============================================
+             ROUTE INFORMATION
+        ================================================ -->
+
+        <div class="route-information">
+
+
+            <div class="route-info-item">
+
+                <span>
+                    Current Map Node
+                </span>
+
+                <strong id="map-node">
+                    --
+                </strong>
+
+            </div>
+
+
+
+            <div class="route-info-item route-path-item">
+
+                <span>
+                    Recommended Route
+                </span>
+
+                <strong id="route-path">
+                    Waiting...
+                </strong>
+
+            </div>
+
+
+
+            <div class="route-info-item">
+
+                <span>
+                    Dynamic Rerouting
+                </span>
+
+                <strong id="rerouting">
+                    --
+                </strong>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+
+    <!-- ===================================================
+         SYSTEM PERFORMANCE
+    =================================================== -->
+
+    <section class="panel performance-panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <span class="eyebrow">
+                    SYSTEM STATUS
+                </span>
+
+                <h2>
+                    Performance
+                </h2>
+
+            </div>
+
+        </div>
+
+
+        <div class="performance-grid">
+
+
+            <div class="performance-item">
+
+                <span>
+                    Processing FPS
+                </span>
+
+                <strong id="fps">
+                    0.00
+                </strong>
+
+            </div>
+
+
+            <div class="performance-item">
+
+                <span>
+                    Latency
+                </span>
+
+                <strong id="latency">
+                    0.0 ms
+                </strong>
+
+            </div>
+
+
+            <div class="performance-item">
+
+                <span>
+                    Detector
+                </span>
+
+                <strong>
+                    RT-DETR
+                </strong>
+
+            </div>
+
+
+            <div class="performance-item">
+
+                <span>
+                    Tracker
+                </span>
+
+                <strong>
+                    DeepSORT
+                </strong>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+</main>
+
+
+
+<!-- =======================================================
+     FOOTER
+======================================================= -->
+
+<footer class="footer">
+
+    <span>
+        CrowdSense
+    </span>
+
+    <span>
+        RT-DETR • DeepSORT • Crowd Risk • Crowd-Aware A*
+    </span>
+
+</footer>
+
+
+
+<!-- =======================================================
+     JAVASCRIPT
+======================================================= -->
+
+<script
+    src="{{ url_for('static', filename='dashboard.js') }}"
+></script>
+
+
+</body>
+
+</html>

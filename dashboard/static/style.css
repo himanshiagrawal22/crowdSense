@@ -1,0 +1,1254 @@
+:root {
+    --bg: #07111f;
+    --panel: #0c1828;
+    --panel-2: #101f33;
+
+    --border: rgba(255, 255, 255, 0.08);
+
+    --text: #eaf2ff;
+    --muted: #8fa4bd;
+
+    --primary: #35a7ff;
+
+    --low: #2dd4a3;
+    --medium: #f5b942;
+    --high: #ff5d73;
+
+    --shadow:
+        0 14px 40px
+        rgba(0, 0, 0, 0.22);
+}
+
+
+/* =========================================================
+   RESET
+========================================================= */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+
+body {
+    min-height: 100vh;
+
+    background:
+        radial-gradient(
+            circle at top,
+            #0e2137 0%,
+            #07111f 42%,
+            #050c16 100%
+        );
+
+    color: var(--text);
+
+    font-family:
+        Inter,
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   TOP BAR
+========================================================= */
+
+.topbar {
+    min-height: 84px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 18px 28px;
+
+    border-bottom:
+        1px solid var(--border);
+
+    background:
+        rgba(5, 13, 23, 0.88);
+
+    backdrop-filter:
+        blur(16px);
+
+    position: sticky;
+    top: 0;
+
+    z-index: 100;
+}
+
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+
+.brand-icon {
+    width: 46px;
+    height: 46px;
+
+    display: grid;
+    place-items: center;
+
+    border-radius: 12px;
+
+    background:
+        linear-gradient(
+            135deg,
+            #35a7ff,
+            #1777ff
+        );
+
+    color: white;
+
+    font-size: 16px;
+    font-weight: 800;
+
+    box-shadow:
+        0 8px 22px
+        rgba(53, 167, 255, 0.24);
+}
+
+
+.brand h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+}
+
+
+.brand p {
+    margin-top: 2px;
+
+    font-size: 12px;
+    color: var(--muted);
+}
+
+
+.live-status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    padding: 9px 13px;
+
+    border:
+        1px solid
+        rgba(45, 212, 163, 0.22);
+
+    border-radius: 999px;
+
+    background:
+        rgba(45, 212, 163, 0.08);
+
+    color: var(--low);
+
+    font-size: 11px;
+    font-weight: 800;
+
+    letter-spacing: 0.08em;
+}
+
+
+.live-dot {
+    width: 8px;
+    height: 8px;
+
+    border-radius: 50%;
+
+    background: var(--low);
+
+    box-shadow:
+        0 0 0 5px
+        rgba(45, 212, 163, 0.12);
+}
+
+
+/* =========================================================
+   DASHBOARD GRID
+========================================================= */
+
+.dashboard {
+    width: min(
+        1500px,
+        calc(100% - 40px)
+    );
+
+    margin: 24px auto;
+
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1.6fr)
+        minmax(320px, 0.9fr);
+
+    gap: 18px;
+}
+
+
+/* =========================================================
+   PANELS
+========================================================= */
+
+.panel {
+    background:
+        linear-gradient(
+            180deg,
+            rgba(16, 31, 51, 0.96),
+            rgba(10, 23, 39, 0.96)
+        );
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius: 16px;
+
+    box-shadow:
+        var(--shadow);
+
+    overflow: hidden;
+}
+
+
+.panel-header {
+    min-height: 72px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 18px;
+
+    padding: 18px 20px;
+
+    border-bottom:
+        1px solid var(--border);
+}
+
+
+.panel-header h2 {
+    margin-top: 2px;
+
+    font-size: 17px;
+    font-weight: 750;
+
+    letter-spacing: -0.25px;
+}
+
+
+.eyebrow {
+    display: block;
+
+    font-size: 9px;
+    font-weight: 800;
+
+    letter-spacing: 0.13em;
+
+    color: var(--primary);
+}
+
+
+.camera-status,
+.person-id,
+.route-status {
+    padding: 7px 10px;
+
+    border:
+        1px solid var(--border);
+
+    border-radius: 9px;
+
+    background:
+        rgba(255, 255, 255, 0.025);
+
+    color: var(--muted);
+
+    font-size: 10px;
+    font-weight: 700;
+}
+
+
+.route-status strong {
+    color: var(--low);
+}
+
+
+/* =========================================================
+   VIDEO
+========================================================= */
+
+.video-panel {
+    grid-column: 1;
+}
+
+
+.video-container {
+    width: 100%;
+
+    background: #03070c;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+}
+
+
+.live-video {
+    display: block;
+
+    width: 100%;
+    height: auto;
+
+    max-height: 650px;
+
+    object-fit: contain;
+}
+
+
+/* =========================================================
+   RISK PANEL
+========================================================= */
+
+.risk-panel {
+    grid-column: 2;
+}
+
+
+.risk-grid {
+    display: grid;
+    gap: 12px;
+
+    padding: 16px;
+}
+
+
+.risk-card {
+    padding: 15px;
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius: 13px;
+
+    background:
+        rgba(255, 255, 255, 0.025);
+
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease,
+        background 0.25s ease;
+}
+
+
+.risk-card.low {
+    border-color:
+        rgba(45, 212, 163, 0.23);
+
+    background:
+        rgba(45, 212, 163, 0.035);
+}
+
+
+.risk-card.medium {
+    border-color:
+        rgba(245, 185, 66, 0.28);
+
+    background:
+        rgba(245, 185, 66, 0.04);
+}
+
+
+.risk-card.high {
+    border-color:
+        rgba(255, 93, 115, 0.32);
+
+    background:
+        rgba(255, 93, 115, 0.05);
+
+    box-shadow:
+        0 0 22px
+        rgba(255, 93, 115, 0.06);
+}
+
+
+.risk-card-header {
+    display: flex;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    font-size: 11px;
+}
+
+
+.risk-card-header span {
+    color: var(--muted);
+}
+
+
+.risk-card.low
+.risk-card-header strong {
+    color: var(--low);
+}
+
+
+.risk-card.medium
+.risk-card-header strong {
+    color: var(--medium);
+}
+
+
+.risk-card.high
+.risk-card-header strong {
+    color: var(--high);
+}
+
+
+.risk-number {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+
+    margin-top: 10px;
+}
+
+
+.risk-number span {
+    font-size: 30px;
+    font-weight: 800;
+}
+
+
+.risk-number small {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+
+.occupancy-row {
+    margin-top: 12px;
+
+    display: flex;
+    justify-content: space-between;
+
+    color: var(--muted);
+
+    font-size: 10px;
+}
+
+
+.progress-track {
+    height: 6px;
+
+    margin-top: 7px;
+
+    overflow: hidden;
+
+    border-radius: 99px;
+
+    background:
+        rgba(255, 255, 255, 0.07);
+}
+
+
+.progress-fill {
+    height: 100%;
+
+    border-radius: inherit;
+
+    transition:
+        width 0.3s ease;
+}
+
+
+.risk-card.low
+.progress-fill {
+    background: var(--low);
+}
+
+
+.risk-card.medium
+.progress-fill {
+    background: var(--medium);
+}
+
+
+.risk-card.high
+.progress-fill {
+    background: var(--high);
+}
+
+
+/* =========================================================
+   SELECTED PERSON
+========================================================= */
+
+.person-panel {
+    grid-column: 1 / -1;
+}
+
+
+.person-selector {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+
+.person-selector select {
+    min-width: 175px;
+
+    padding: 8px 11px;
+
+    border:
+        1px solid var(--border);
+
+    border-radius: 9px;
+
+    background: #091625;
+
+    color: var(--text);
+
+    outline: none;
+
+    font-size: 10px;
+    font-weight: 650;
+
+    cursor: pointer;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.person-selector select:hover {
+    border-color:
+        rgba(53, 167, 255, 0.35);
+}
+
+
+.person-selector select:focus {
+    border-color:
+        var(--primary);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(53, 167, 255, 0.08);
+}
+
+
+.person-details {
+    display: grid;
+
+    grid-template-columns:
+        repeat(4, 1fr);
+
+    gap: 1px;
+
+    background:
+        var(--border);
+}
+
+
+.detail-item {
+    min-height: 95px;
+
+    padding: 18px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    background:
+        rgba(7, 17, 31, 0.96);
+}
+
+
+.detail-item span {
+    color: var(--muted);
+
+    font-size: 10px;
+}
+
+
+.detail-item strong {
+    margin-top: 5px;
+
+    font-size: 17px;
+}
+
+
+.text-low {
+    color: var(--low);
+}
+
+
+.text-medium {
+    color: var(--medium);
+}
+
+
+.text-high {
+    color: var(--high);
+}
+
+
+/* =========================================================
+   SAFE DIRECTION
+========================================================= */
+
+.direction-panel {
+    grid-column: 1;
+}
+
+
+.direction-content {
+    min-height: 170px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 22px;
+
+    padding: 24px;
+}
+
+
+.direction-arrow {
+    width: 92px;
+    height: 92px;
+
+    flex: 0 0 auto;
+
+    display: grid;
+    place-items: center;
+
+    border-radius: 20px;
+
+    border:
+        1px solid
+        rgba(45, 212, 163, 0.22);
+
+    background:
+        rgba(45, 212, 163, 0.055);
+
+    color: var(--low);
+
+    font-size: 48px;
+
+    box-shadow:
+        inset 0 0 22px
+        rgba(45, 212, 163, 0.025);
+}
+
+
+.direction-information {
+    display: flex;
+    flex-direction: column;
+}
+
+
+.direction-information > span {
+    color: var(--muted);
+
+    font-size: 10px;
+}
+
+
+.direction-information strong {
+    margin-top: 3px;
+
+    font-size: 23px;
+
+    color: var(--low);
+}
+
+
+.direction-information p {
+    margin-top: 9px;
+
+    color: var(--muted);
+
+    font-size: 11px;
+}
+
+
+.direction-information p span {
+    color: var(--text);
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   NAVIGATION PANEL
+========================================================= */
+
+.navigation-panel {
+    grid-column: 1 / -1;
+}
+
+
+/* =========================================================
+   VENUE GRAPH - SVG BASED
+========================================================= */
+
+.venue-graph {
+    position: relative;
+
+    width: calc(100% - 40px);
+    aspect-ratio: 700 / 260;
+    min-height: 260px;
+
+    margin: 20px;
+
+    border:
+        1px solid var(--border);
+
+    border-radius: 15px;
+
+    background:
+        radial-gradient(
+            circle at center,
+            rgba(53, 167, 255, 0.035),
+            transparent 62%
+        ),
+        rgba(5, 14, 24, 0.72);
+
+    overflow: hidden;
+}
+
+
+/* =========================================================
+   SVG ROUTE EDGES
+========================================================= */
+
+.route-edges {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    z-index: 1;
+
+    pointer-events: none;
+}
+
+
+.map-edge {
+    stroke: #2c4057;
+    stroke-width: 3;
+
+    stroke-linecap: round;
+
+    vector-effect: non-scaling-stroke;
+
+    transition:
+        stroke 0.25s ease,
+        stroke-width 0.25s ease,
+        filter 0.25s ease;
+}
+
+
+.map-edge.route-active {
+    stroke: var(--low);
+    stroke-width: 5;
+
+    filter:
+        drop-shadow(
+            0 0 5px
+            rgba(45, 212, 163, 0.55)
+        );
+}
+
+
+/* =========================================================
+   GRAPH NODES
+========================================================= */
+
+.graph-node {
+    position: absolute;
+
+    width: 58px;
+    height: 58px;
+
+    z-index: 3;
+
+    display: grid;
+    place-items: center;
+
+    border:
+        2px solid
+        rgba(143, 164, 189, 0.42);
+
+    border-radius: 50%;
+
+    background: #0c1a2b;
+
+    color: #b8c7d9;
+
+    font-size: 14px;
+    font-weight: 800;
+
+    transform:
+        translate(-50%, -50%);
+
+    transition:
+        border-color 0.25s ease,
+        color 0.25s ease,
+        background 0.25s ease,
+        box-shadow 0.25s ease,
+        transform 0.25s ease;
+}
+
+
+/* Coordinates match the SVG viewBox 700 x 260 */
+
+.node-a {
+    left: 11.43%;
+    top: 26.92%;
+}
+
+
+.node-b {
+    left: 35.71%;
+    top: 26.92%;
+}
+
+
+.node-c {
+    left: 60%;
+    top: 26.92%;
+}
+
+
+.exit-node {
+    left: 87.14%;
+    top: 26.92%;
+
+    width: 72px;
+
+    border-radius: 18px;
+
+    color: var(--low);
+
+    border-color:
+        rgba(45, 212, 163, 0.45);
+}
+
+
+.node-d {
+    left: 22.86%;
+    top: 76.92%;
+}
+
+
+.node-e {
+    left: 64.29%;
+    top: 76.92%;
+}
+
+
+/* =========================================================
+   GRAPH ACTIVE NODE
+========================================================= */
+
+.graph-node.route-active {
+    border-color:
+        var(--low);
+
+    color: var(--low);
+
+    background:
+        rgba(45, 212, 163, 0.08);
+
+    box-shadow:
+        0 0 0 5px
+        rgba(45, 212, 163, 0.06),
+        0 0 22px
+        rgba(45, 212, 163, 0.28);
+}
+
+
+.graph-node.start {
+    border-color:
+        var(--primary);
+
+    color: var(--primary);
+
+    background:
+        rgba(53, 167, 255, 0.09);
+
+    box-shadow:
+        0 0 0 5px
+        rgba(53, 167, 255, 0.06),
+        0 0 22px
+        rgba(53, 167, 255, 0.28);
+
+    transform:
+        translate(-50%, -50%)
+        scale(1.06);
+}
+
+
+.graph-node.goal {
+    border-color:
+        var(--low);
+
+    color: #ffffff;
+
+    background:
+        rgba(45, 212, 163, 0.15);
+
+    box-shadow:
+        0 0 24px
+        rgba(45, 212, 163, 0.28);
+}
+
+
+/* =========================================================
+   GRAPH LABELS
+========================================================= */
+
+.graph-caption {
+    position: absolute;
+
+    z-index: 2;
+
+    color:
+        rgba(143, 164, 189, 0.7);
+
+    font-size: 9px;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.12em;
+
+    font-weight: 750;
+
+    pointer-events: none;
+}
+
+
+.top-caption {
+    left: 12%;
+    top: 10%;
+}
+
+
+.bottom-caption {
+    left: 23%;
+    top: 90%;
+}
+
+
+/* =========================================================
+   ROUTE INFO
+========================================================= */
+
+.route-information {
+    display: grid;
+
+    grid-template-columns:
+        0.8fr
+        2fr
+        0.8fr;
+
+    gap: 1px;
+
+    margin-top: 1px;
+
+    background:
+        var(--border);
+}
+
+
+.route-info-item {
+    padding: 18px;
+
+    background:
+        rgba(7, 17, 31, 0.96);
+
+    display: flex;
+    flex-direction: column;
+
+    min-height: 92px;
+
+    justify-content: center;
+}
+
+
+.route-info-item span {
+    color: var(--muted);
+
+    font-size: 10px;
+}
+
+
+.route-info-item strong {
+    margin-top: 5px;
+
+    font-size: 15px;
+}
+
+
+.route-path-item strong {
+    color: var(--low);
+}
+
+
+/* =========================================================
+   PERFORMANCE
+========================================================= */
+
+.performance-panel {
+    grid-column: 2;
+}
+
+
+.performance-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, 1fr);
+
+    gap: 1px;
+
+    background:
+        var(--border);
+}
+
+
+.performance-item {
+    min-height: 84px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    padding: 16px;
+
+    background:
+        rgba(7, 17, 31, 0.96);
+}
+
+
+.performance-item span {
+    color: var(--muted);
+
+    font-size: 10px;
+}
+
+
+.performance-item strong {
+    margin-top: 4px;
+
+    font-size: 15px;
+}
+
+
+/* =========================================================
+   FOOTER
+========================================================= */
+
+.footer {
+    width: min(
+        1500px,
+        calc(100% - 40px)
+    );
+
+    margin: 0 auto 20px;
+
+    padding-top: 4px;
+
+    display: flex;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    color: rgba(
+        143,
+        164,
+        189,
+        0.64
+    );
+
+    font-size: 9px;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (
+    max-width: 1050px
+) {
+
+    .dashboard {
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .video-panel,
+    .risk-panel,
+    .person-panel,
+    .direction-panel,
+    .navigation-panel,
+    .performance-panel {
+        grid-column: 1;
+    }
+
+
+    .risk-grid {
+        grid-template-columns:
+            repeat(3, 1fr);
+    }
+}
+
+
+@media (
+    max-width: 760px
+) {
+
+    .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+
+    .dashboard {
+        width:
+            min(
+                100% - 20px,
+                1500px
+            );
+
+        margin-top: 12px;
+    }
+
+
+    .risk-grid {
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .person-details {
+        grid-template-columns:
+            repeat(2, 1fr);
+    }
+
+
+    .performance-grid {
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .route-information {
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .panel-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+
+    .person-selector {
+        width: 100%;
+
+        justify-content:
+            space-between;
+    }
+
+
+    .person-selector select {
+        flex: 1;
+    }
+
+
+    .venue-graph {
+        width: calc(100% - 24px);
+        min-height: 230px;
+
+        margin: 12px;
+    }
+
+
+    .graph-node {
+        width: 48px;
+        height: 48px;
+
+        font-size: 12px;
+    }
+
+
+    .exit-node {
+        width: 64px;
+    }
+
+
+    .direction-content {
+        align-items: flex-start;
+    }
+
+
+    .footer {
+        width:
+            calc(100% - 20px);
+
+        flex-direction: column;
+
+        gap: 3px;
+    }
+}
+
+
+@media (
+    max-width: 520px
+) {
+
+    .brand p {
+        max-width: 260px;
+    }
+
+
+    .person-details {
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .direction-content {
+        flex-direction: column;
+    }
+
+
+    .venue-graph {
+        min-height: 210px;
+    }
+
+
+    .graph-caption {
+        display: none;
+    }
+}

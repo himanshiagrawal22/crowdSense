@@ -1,0 +1,8 @@
+ultralytics
+deep-sort-realtime
+opencv-python
+numpy
+scipy
+torch
+torchvision
+Flask==3.1.3
