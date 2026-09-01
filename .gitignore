@@ -1,0 +1,28 @@
+# Virtual environment
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Datasets
+data/MOT17/
+
+# Videos
+data/*.mp4
+data/*.avi
+data/*.mov
+
+# Model weights
+*.pt
+*.onnx
+
+# Generated outputs
+outputs/
+
+# OpenVINO exported models
+src/rtdetr-l_openvino_model/
+*_openvino_model/
+
+# External evaluation repository
+TrackEval/

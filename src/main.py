@@ -1,4 +1,5 @@
 import cv2
+import time
 
 from risk import RiskManager
 from zones import ZoneManager, ZoneTransitionManager
@@ -13,24 +14,42 @@ from navigation import CrowdAwareAStar
 from dynamic_routing import DynamicRouteManager
 
 
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
 VIDEO_PATH = "../data/crowd.mp4"
 
+# Process every 2nd video frame
+PROCESS_EVERY_N_FRAMES = 2
 
-# --------------------------------
-# Initialize CrowdSense components
-# --------------------------------
+# RT-DETR inference resolution
+IMAGE_SIZE = 320
 
-detector = PersonDetector(confidence=0.5)
+
+# ============================================================
+# INITIALIZE CROWDSENSE COMPONENTS
+# ============================================================
+
+detector = PersonDetector(
+    confidence=0.5,
+    image_size=IMAGE_SIZE
+)
+
 tracker = PersonTracker()
+
 trajectory_manager = TrajectoryManager()
+
 risk_manager = RiskManager()
+
 person_risk_manager = PersonRiskManager()
+
 safe_direction_manager = SafeDirectionManager()
 
 
-# --------------------------------
-# Initialize Navigation components
-# --------------------------------
+# ============================================================
+# INITIALIZE NAVIGATION COMPONENTS
+# ============================================================
 
 map_config = MapConfig()
 
@@ -47,13 +66,33 @@ route_manager = DynamicRouteManager(
 goal_node = "Exit"
 
 
-# --------------------------------
-# Open video
-# --------------------------------
+# ============================================================
+# PERFORMANCE PROFILING VARIABLES
+# ============================================================
 
-cap = cv2.VideoCapture(VIDEO_PATH)
+total_processing_time = 0.0
+
+total_detection_time = 0.0
+
+total_tracking_time = 0.0
+
+total_logic_time = 0.0
+
+processed_frames = 0
+
+total_frames_read = 0
+
+
+# ============================================================
+# OPEN VIDEO
+# ============================================================
+
+cap = cv2.VideoCapture(
+    VIDEO_PATH
+)
 
 if not cap.isOpened():
+
     raise FileNotFoundError(
         f"Could not open video: {VIDEO_PATH}"
     )
@@ -61,67 +100,136 @@ if not cap.isOpened():
 
 # Get original video dimensions
 frame_width = int(
-    cap.get(cv2.CAP_PROP_FRAME_WIDTH)
+    cap.get(
+        cv2.CAP_PROP_FRAME_WIDTH
+    )
 )
 
 frame_height = int(
-    cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
+    cap.get(
+        cv2.CAP_PROP_FRAME_HEIGHT
+    )
 )
 
 
-# --------------------------------
-# Create Camera Zones
-# --------------------------------
+# ============================================================
+# CREATE CAMERA ZONES
+# ============================================================
 
 zone_manager = ZoneManager(
     frame_width,
     frame_height
 )
 
-zone_transition_manager = ZoneTransitionManager()
+zone_transition_manager = (
+    ZoneTransitionManager()
+)
 
 
-# --------------------------------
-# Main Video Loop
-# --------------------------------
+# ============================================================
+# MAIN VIDEO LOOP
+# ============================================================
 
 while True:
+
+    # --------------------------------------------------------
+    # Read frame
+    # --------------------------------------------------------
 
     success, frame = cap.read()
 
     if not success:
         break
 
-    # --------------------------------
-    # STEP 1: RT-DETR Person Detection
-    # --------------------------------
+    total_frames_read += 1
 
-    detections = detector.detect_for_tracking(
-        frame
+
+    # --------------------------------------------------------
+    # FRAME SKIPPING
+    # --------------------------------------------------------
+
+    if (
+        total_frames_read
+        % PROCESS_EVERY_N_FRAMES
+        != 0
+    ):
+        continue
+
+
+    # ========================================================
+    # START TOTAL PIPELINE TIMER
+    # ========================================================
+
+    frame_start_time = (
+        time.perf_counter()
     )
 
-    # --------------------------------
-    # STEP 2: DeepSORT Tracking
-    # --------------------------------
+
+    # ========================================================
+    # STEP 1: RT-DETR PERSON DETECTION
+    # ========================================================
+
+    detection_start = (
+        time.perf_counter()
+    )
+
+    detections = (
+        detector.detect_for_tracking(
+            frame
+        )
+    )
+
+    detection_time = (
+        time.perf_counter()
+        - detection_start
+    )
+
+
+    # ========================================================
+    # STEP 2: DEEPSORT TRACKING
+    # ========================================================
+
+    tracking_start = (
+        time.perf_counter()
+    )
 
     tracks = tracker.update(
         detections,
         frame
     )
 
+    tracking_time = (
+        time.perf_counter()
+        - tracking_start
+    )
+
+
+    # ========================================================
+    # START CROWD LOGIC TIMER
+    # ========================================================
+
+    logic_start = (
+        time.perf_counter()
+    )
+
+
+    # ========================================================
+    # STEP 3: COLLECT TRACKED PERSON INFORMATION
+    # ========================================================
+
     person_centers = []
+
     tracked_people = []
 
-    # --------------------------------
-    # STEP 3: Collect Person Information
-    # --------------------------------
 
     for track in tracks:
 
         if not track.is_confirmed():
             continue
 
-        track_id = track.track_id
+        track_id = (
+            track.track_id
+        )
 
         left, top, right, bottom = map(
             int,
@@ -135,22 +243,38 @@ while True:
             bottom
         )
 
+
+        # ----------------------------------------------------
         # Update trajectory
-        center = trajectory_manager.update(
-            track_id,
-            bbox
+        # ----------------------------------------------------
+
+        center = (
+            trajectory_manager.update(
+                track_id,
+                bbox
+            )
         )
 
         person_centers.append(
             center
         )
 
-        # Current camera zone
-        current_zone = zone_manager.get_zone(
-            center
+
+        # ----------------------------------------------------
+        # Determine current camera zone
+        # ----------------------------------------------------
+
+        current_zone = (
+            zone_manager.get_zone(
+                center
+            )
         )
 
+
+        # ----------------------------------------------------
         # Detect zone transition
+        # ----------------------------------------------------
+
         zone_status = (
             zone_transition_manager.update(
                 track_id,
@@ -158,26 +282,33 @@ while True:
             )
         )
 
-        # Movement direction
+
+        # ----------------------------------------------------
+        # Estimate movement direction
+        # ----------------------------------------------------
+
         direction = (
             trajectory_manager.get_direction(
                 track_id
             )
         )
 
-        # Save person's data temporarily
-        tracked_people.append({
-            "track_id": track_id,
-            "bbox": bbox,
-            "center": center,
-            "current_zone": current_zone,
-            "zone_status": zone_status,
-            "direction": direction
-        })
 
-    # --------------------------------
-    # STEP 4: Zone Person Count
-    # --------------------------------
+        tracked_people.append(
+            {
+                "track_id": track_id,
+                "bbox": bbox,
+                "center": center,
+                "current_zone": current_zone,
+                "zone_status": zone_status,
+                "direction": direction
+            }
+        )
+
+
+    # ========================================================
+    # STEP 4: ZONE PERSON COUNT
+    # ========================================================
 
     zone_counts = (
         zone_manager.count_people(
@@ -185,9 +316,10 @@ while True:
         )
     )
 
-    # --------------------------------
-    # STEP 5: Zone Risk Calculation
-    # --------------------------------
+
+    # ========================================================
+    # STEP 5: ZONE RISK CALCULATION
+    # ========================================================
 
     zone_risks = (
         risk_manager.calculate_all_zones(
@@ -195,51 +327,58 @@ while True:
         )
     )
 
-    # This will store navigation information
-    # for one high-risk person in the frame.
+
+    # ========================================================
+    # STEP 6: PERSON RISK + SAFE DIRECTION + NAVIGATION
+    # ========================================================
+
     navigation_info = None
 
-    # --------------------------------
-    # STEP 6:
-    # Person Risk + Safe Direction
-    # + Map Navigation
-    # --------------------------------
 
     for person in tracked_people:
 
-        track_id = person["track_id"]
+        track_id = (
+            person["track_id"]
+        )
 
         left, top, right, bottom = (
             person["bbox"]
         )
 
-        center = person["center"]
-        current_zone = person["current_zone"]
-        direction = person["direction"]
+        center = (
+            person["center"]
+        )
 
-        # --------------------------------
-        # Person-specific risk
-        # --------------------------------
+        current_zone = (
+            person["current_zone"]
+        )
+
+        direction = (
+            person["direction"]
+        )
+
+
+        # ----------------------------------------------------
+        # PERSON-SPECIFIC RISK
+        # ----------------------------------------------------
 
         person_risk_info = (
-            person_risk_manager.calculate_person_risk(
+            person_risk_manager
+            .calculate_person_risk(
                 current_zone,
                 direction,
                 zone_risks
             )
         )
 
-        target_zone = (
-            person_risk_info["target_zone"]
-        )
-
         person_risk = (
             person_risk_info["risk"]
         )
 
-        # --------------------------------
-        # Safe direction recommendation
-        # --------------------------------
+
+        # ----------------------------------------------------
+        # SAFE DIRECTION RECOMMENDATION
+        # ----------------------------------------------------
 
         safe_info = (
             safe_direction_manager.recommend(
@@ -257,26 +396,10 @@ while True:
             safe_info["safe_zone"]
         )
 
-        # --------------------------------
-        # Local warning
-        # --------------------------------
 
-        if person_risk == "HIGH":
-
-            recommendation = (
-                f"SAFE:{safe_direction}->{safe_zone}"
-            )
-
-        else:
-
-            recommendation = (
-                "SAFE:Continue"
-            )
-
-        # --------------------------------
-        # STEP 6A:
-        # Camera Zone → Map Node → A*
-        # --------------------------------
+        # ----------------------------------------------------
+        # CAMERA ZONE → MAP NODE → CROWD-AWARE A*
+        # ----------------------------------------------------
 
         if (
             person_risk == "HIGH"
@@ -300,21 +423,45 @@ while True:
                 )
 
                 navigation_info = {
-                    "track_id": track_id,
-                    "current_zone": current_zone,
-                    "start_node": start_node,
-                    "path": route_result["path"],
-                    "cost": route_result.get(
-                        "cost"
-                    ),
-                    "rerouted": route_result[
-                        "rerouted"
-                    ]
+                    "track_id":
+                        track_id,
+
+                    "current_zone":
+                        current_zone,
+
+                    "direction":
+                        direction,
+
+                    "person_risk":
+                        person_risk,
+
+                    "safe_direction":
+                        safe_direction,
+
+                    "safe_zone":
+                        safe_zone,
+
+                    "start_node":
+                        start_node,
+
+                    "path":
+                        route_result["path"],
+
+                    "cost":
+                        route_result.get(
+                            "cost"
+                        ),
+
+                    "rerouted":
+                        route_result[
+                            "rerouted"
+                        ]
                 }
 
-        # --------------------------------
-        # Draw bounding box
-        # --------------------------------
+
+        # ====================================================
+        # DRAW PERSON BOUNDING BOX
+        # ====================================================
 
         cv2.rectangle(
             frame,
@@ -324,29 +471,36 @@ while True:
             2
         )
 
-        # --------------------------------
-        # Show person information
-        # --------------------------------
+
+        # ----------------------------------------------------
+        # Compact person label
+        # ----------------------------------------------------
+
+        person_label = (
+            f"ID:{track_id} | "
+            f"{person_risk}"
+        )
 
         cv2.putText(
             frame,
-            f"ID:{track_id} {direction} | "
-            f"{current_zone} | "
-            f"Risk:{person_risk} | "
-            f"{recommendation}",
+            person_label,
             (
                 left,
-                max(top - 10, 20)
+                max(
+                    top - 10,
+                    20
+                )
             ),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.48,
+            0.5,
             (0, 255, 0),
             2
         )
 
-        # --------------------------------
-        # Draw center point
-        # --------------------------------
+
+        # ----------------------------------------------------
+        # Person center point
+        # ----------------------------------------------------
 
         cv2.circle(
             frame,
@@ -356,32 +510,10 @@ while True:
             -1
         )
 
-        # --------------------------------
-        # Draw trajectory
-        # --------------------------------
 
-        trajectory = (
-            trajectory_manager.get_trajectory(
-                track_id
-            )
-        )
-
-        for i in range(
-            1,
-            len(trajectory)
-        ):
-
-            cv2.line(
-                frame,
-                trajectory[i - 1],
-                trajectory[i],
-                (255, 0, 0),
-                2
-            )
-
-    # --------------------------------
-    # STEP 7: Draw Camera Zones + Risk
-    # --------------------------------
+    # ========================================================
+    # STEP 7: DRAW CAMERA ZONES + RISK
+    # ========================================================
 
     for (
         zone_name,
@@ -396,114 +528,285 @@ while True:
             2
         )
 
-        count = zone_counts[
-            zone_name
-        ]
+        count = (
+            zone_counts[
+                zone_name
+            ]
+        )
 
-        risk_info = zone_risks[
-            zone_name
-        ]
+        risk_info = (
+            zone_risks[
+                zone_name
+            ]
+        )
 
-        risk_level = risk_info[
-            "risk"
-        ]
+        risk_level = (
+            risk_info[
+                "risk"
+            ]
+        )
 
-        occupancy_ratio = risk_info[
-            "occupancy_ratio"
-        ]
+        occupancy_ratio = (
+            risk_info[
+                "occupancy_ratio"
+            ]
+        )
+
 
         cv2.putText(
             frame,
-            f"{zone_name}: {count} people | "
-            f"Risk: {risk_level}",
-            (x1 + 20, 40),
+            (
+                f"{zone_name}: "
+                f"{count} people | "
+                f"Risk: {risk_level}"
+            ),
+            (
+                x1 + 20,
+                40
+            ),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
             (255, 255, 255),
             2
         )
 
+
         cv2.putText(
             frame,
-            f"Occupancy: "
-            f"{occupancy_ratio * 100:.0f}%",
-            (x1 + 20, 75),
+            (
+                f"Occupancy: "
+                f"{occupancy_ratio * 100:.0f}%"
+            ),
+            (
+                x1 + 20,
+                75
+            ),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.65,
             (255, 255, 255),
             2
         )
 
-    # --------------------------------
-    # STEP 8:
-    # Display Navigation Information
-    # --------------------------------
+
+    # ========================================================
+    # STEP 8: NAVIGATION PANEL
+    # ========================================================
 
     if navigation_info is not None:
 
-        path = navigation_info["path"]
+        path = (
+            navigation_info["path"]
+        )
 
         if path is not None:
 
-            route_text = " -> ".join(
-                path
+            route_text = (
+                " -> ".join(
+                    path
+                )
             )
 
         else:
 
-            route_text = "No safe route found"
+            route_text = (
+                "No route found"
+            )
 
-        cv2.putText(
-            frame,
-            f"Navigation ID: "
-            f"{navigation_info['track_id']}",
-            (20, 120),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 255, 255),
-            2
+
+        if navigation_info["rerouted"]:
+
+            status = "REROUTED"
+
+        else:
+
+            status = "ACTIVE"
+
+
+        panel_lines = [
+
+            "CROWDSENSE NAVIGATION",
+
+            (
+                f"Person ID: "
+                f"{navigation_info['track_id']}"
+            ),
+
+            (
+                f"Current Zone: "
+                f"{navigation_info['current_zone']}"
+            ),
+
+            (
+                f"Direction: "
+                f"{navigation_info['direction']}"
+            ),
+
+            (
+                f"Person Risk: "
+                f"{navigation_info['person_risk']}"
+            ),
+
+            (
+                f"Safe Direction: "
+                f"{navigation_info['safe_direction']}"
+                f" -> "
+                f"{navigation_info['safe_zone']}"
+            ),
+
+            (
+                f"Map Node: "
+                f"{navigation_info['start_node']}"
+            ),
+
+            (
+                f"Route: "
+                f"{route_text}"
+            ),
+
+            (
+                f"Status: "
+                f"{status}"
+            )
+        ]
+
+
+        panel_x = 20
+        panel_y = 115
+
+
+        for index, text in enumerate(
+            panel_lines
+        ):
+
+            cv2.putText(
+                frame,
+                text,
+                (
+                    panel_x,
+                    panel_y
+                    + index * 28
+                ),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.58,
+                (0, 255, 255),
+                2
+            )
+
+
+    # ========================================================
+    # END CROWD LOGIC TIMER
+    # ========================================================
+
+    logic_time = (
+        time.perf_counter()
+        - logic_start
+    )
+
+
+    # ========================================================
+    # STEP 9: TOTAL PERFORMANCE MEASUREMENT
+    # ========================================================
+
+    frame_end_time = (
+        time.perf_counter()
+    )
+
+    processing_time = (
+        frame_end_time
+        - frame_start_time
+    )
+
+
+    # --------------------------------------------------------
+    # Store profiling values
+    # --------------------------------------------------------
+
+    processed_frames += 1
+
+    total_processing_time += (
+        processing_time
+    )
+
+    total_detection_time += (
+        detection_time
+    )
+
+    total_tracking_time += (
+        tracking_time
+    )
+
+    total_logic_time += (
+        logic_time
+    )
+
+
+    # --------------------------------------------------------
+    # Current FPS
+    # --------------------------------------------------------
+
+    if processing_time > 0:
+
+        current_fps = (
+            1.0
+            / processing_time
         )
 
-        cv2.putText(
-            frame,
-            f"Map Node: "
-            f"{navigation_info['start_node']}",
-            (20, 150),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
-            (0, 255, 255),
-            2
-        )
+    else:
 
-        cv2.putText(
-            frame,
-            f"Route: {route_text}",
-            (20, 180),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
-            (0, 255, 255),
-            2
-        )
+        current_fps = 0.0
 
-        status = (
-            "REROUTED"
-            if navigation_info["rerouted"]
-            else "ROUTE ACTIVE"
-        )
 
-        cv2.putText(
-            frame,
-            f"Status: {status}",
-            (20, 210),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
-            (0, 255, 255),
-            2
-        )
+    # --------------------------------------------------------
+    # Current latency
+    # --------------------------------------------------------
 
-    # --------------------------------
-    # STEP 9: Resize only for display
-    # --------------------------------
+    latency_ms = (
+        processing_time
+        * 1000
+    )
+
+
+    # ========================================================
+    # SHOW FPS + LATENCY ON FRAME
+    # ========================================================
+
+    cv2.putText(
+        frame,
+        (
+            f"FPS: "
+            f"{current_fps:.2f}"
+        ),
+        (
+            frame_width - 260,
+            frame_height - 70
+        ),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.65,
+        (255, 255, 255),
+        2
+    )
+
+
+    cv2.putText(
+        frame,
+        (
+            f"Latency: "
+            f"{latency_ms:.1f} ms"
+        ),
+        (
+            frame_width - 260,
+            frame_height - 40
+        ),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.65,
+        (255, 255, 255),
+        2
+    )
+
+
+    # ========================================================
+    # STEP 10: RESIZE ONLY FOR DISPLAY
+    # ========================================================
 
     display_frame = cv2.resize(
         frame,
@@ -512,18 +815,173 @@ while True:
         fy=0.6
     )
 
+
     cv2.imshow(
-        "CrowdSense - Live Risk Aware Navigation",
+        (
+            "CrowdSense - "
+            "Live Risk Aware Navigation"
+        ),
         display_frame
     )
 
+
     # Press q to stop
     if (
-        cv2.waitKey(1) & 0xFF
+        cv2.waitKey(1)
+        & 0xFF
         == ord("q")
     ):
         break
 
 
+# ============================================================
+# FINAL PERFORMANCE PROFILE
+# ============================================================
+
+if processed_frames > 0:
+
+    avg_total = (
+        total_processing_time
+        / processed_frames
+    )
+
+    avg_detection = (
+        total_detection_time
+        / processed_frames
+    )
+
+    avg_tracking = (
+        total_tracking_time
+        / processed_frames
+    )
+
+    avg_logic = (
+        total_logic_time
+        / processed_frames
+    )
+
+
+    if avg_total > 0:
+
+        average_fps = (
+            1.0 / avg_total
+        )
+
+    else:
+
+        average_fps = 0.0
+
+
+    # --------------------------------------------------------
+    # Percentage contribution
+    # --------------------------------------------------------
+
+    detection_percentage = (
+        avg_detection
+        / avg_total
+        * 100
+    )
+
+    tracking_percentage = (
+        avg_tracking
+        / avg_total
+        * 100
+    )
+
+    logic_percentage = (
+        avg_logic
+        / avg_total
+        * 100
+    )
+
+
+    # ========================================================
+    # PRINT RESULTS
+    # ========================================================
+
+    print(
+        "\n"
+        "=========================================="
+    )
+
+    print(
+        "     CROWDSENSE PERFORMANCE PROFILE"
+    )
+
+    print(
+        "=========================================="
+    )
+
+
+    print(
+        f"\nInference Resolution: "
+        f"{IMAGE_SIZE}"
+    )
+
+    print(
+        f"Total Video Frames Read: "
+        f"{total_frames_read}"
+    )
+
+    print(
+        f"Frames Actually Processed: "
+        f"{processed_frames}"
+    )
+
+    print(
+        f"Frame Skip Setting: "
+        f"Every "
+        f"{PROCESS_EVERY_N_FRAMES} "
+        f"frame(s)"
+    )
+
+
+    print(
+        "\n----- COMPONENT LATENCY -----"
+    )
+
+    print(
+        f"RT-DETR Detection: "
+        f"{avg_detection * 1000:.2f} ms "
+        f"({detection_percentage:.1f}%)"
+    )
+
+    print(
+        f"DeepSORT Tracking: "
+        f"{avg_tracking * 1000:.2f} ms "
+        f"({tracking_percentage:.1f}%)"
+    )
+
+    print(
+        f"Risk + Navigation + Visualization: "
+        f"{avg_logic * 1000:.2f} ms "
+        f"({logic_percentage:.1f}%)"
+    )
+
+
+    print(
+        "\n----- OVERALL PERFORMANCE -----"
+    )
+
+    print(
+        f"Average Processing Latency: "
+        f"{avg_total * 1000:.2f} ms"
+    )
+
+    print(
+        f"Average Processing FPS: "
+        f"{average_fps:.2f}"
+    )
+
+    print(
+        "=========================================="
+    )
+
+
+# ============================================================
+# CLEANUP
+# ============================================================
+
 cap.release()
+
 cv2.destroyAllWindows()
