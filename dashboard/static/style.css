@@ -1252,3 +1252,316 @@ body {
         display: none;
     }
 }
+
+/* =========================================================
+   FINAL CROWD SENSE LAYOUT OVERRIDES
+   Balanced guidance/performance row + full-width navigation
+   ========================================================= */
+
+/* The wrapper added in index.html must span the full dashboard grid. */
+.dashboard-lower-grid {
+    grid-column: 1 / -1;
+
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1.35fr)
+        minmax(340px, 0.65fr);
+
+    gap: 18px;
+    align-items: stretch;
+
+    width: 100%;
+    min-width: 0;
+}
+
+/* Prevent old panel grid-column rules from affecting panels inside wrapper. */
+.dashboard-lower-grid > .direction-panel,
+.dashboard-lower-grid > .performance-panel {
+    grid-column: auto;
+
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+
+    display: flex;
+    flex-direction: column;
+}
+
+/* Keep both cards visually balanced. */
+.dashboard-lower-grid > .direction-panel,
+.dashboard-lower-grid > .performance-panel {
+    min-height: 286px;
+}
+
+.dashboard-lower-grid .panel-header {
+    flex: 0 0 auto;
+}
+
+.dashboard-lower-grid .direction-content {
+    flex: 1;
+
+    min-height: 210px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 26px;
+
+    padding: 28px;
+}
+
+.dashboard-lower-grid .direction-arrow {
+    width: 104px;
+    height: 104px;
+
+    flex: 0 0 104px;
+
+    font-size: 52px;
+}
+
+.dashboard-lower-grid .direction-information strong {
+    font-size: clamp(24px, 2vw, 31px);
+    line-height: 1.15;
+}
+
+.dashboard-lower-grid .direction-information p {
+    margin-top: 12px;
+    font-size: 12px;
+}
+
+/* Performance card fills the same row height cleanly. */
+.dashboard-lower-grid .performance-grid {
+    flex: 1;
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    min-height: 210px;
+}
+
+.dashboard-lower-grid .performance-item {
+    min-height: 105px;
+    padding: 20px;
+}
+
+.dashboard-lower-grid .performance-item span {
+    font-size: 11px;
+}
+
+.dashboard-lower-grid .performance-item strong {
+    margin-top: 6px;
+    font-size: 18px;
+}
+
+
+/* =========================================================
+   GLOBAL SAFE ROUTE
+   ========================================================= */
+
+.navigation-panel {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+}
+
+/* More intentional spacing around the graph. */
+.navigation-panel .venue-graph {
+    width: calc(100% - 48px);
+    max-width: 1180px;
+
+    aspect-ratio: 700 / 250;
+    min-height: 270px;
+
+    margin: 24px auto;
+
+    border-radius: 14px;
+}
+
+/* Route information should feel like one structured footer row. */
+.navigation-panel .route-information {
+    display: grid;
+
+    grid-template-columns:
+        minmax(170px, 0.85fr)
+        minmax(300px, 2fr)
+        minmax(190px, 0.85fr);
+
+    gap: 1px;
+
+    margin-top: 0;
+}
+
+.navigation-panel .route-info-item {
+    min-width: 0;
+    min-height: 96px;
+    padding: 18px 20px;
+}
+
+.navigation-panel .route-info-item strong {
+    overflow-wrap: anywhere;
+}
+
+.navigation-panel #route-path {
+    color: var(--low);
+}
+
+
+/* =========================================================
+   MAP POLISH
+   ========================================================= */
+
+.navigation-panel .graph-node {
+    width: 62px;
+    height: 62px;
+
+    font-size: 14px;
+}
+
+.navigation-panel .exit-node {
+    width: 74px;
+}
+
+.navigation-panel .top-caption {
+    left: 50%;
+    top: 8%;
+
+    transform: translateX(-50%);
+}
+
+.navigation-panel .bottom-caption {
+    left: 24%;
+    top: auto;
+    bottom: 6%;
+}
+
+
+/* =========================================================
+   PAGE RHYTHM / SPACING
+   ========================================================= */
+
+.dashboard {
+    align-items: start;
+}
+
+.person-panel {
+    margin-bottom: 0;
+}
+
+.dashboard-lower-grid {
+    margin-top: 0;
+}
+
+.navigation-panel {
+    margin-top: 0;
+}
+
+.footer {
+    margin-top: 4px;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1100px) {
+
+    .dashboard-lower-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-lower-grid > .direction-panel,
+    .dashboard-lower-grid > .performance-panel {
+        min-height: auto;
+    }
+
+    .dashboard-lower-grid .direction-content,
+    .dashboard-lower-grid .performance-grid {
+        min-height: 0;
+    }
+
+    .navigation-panel .route-information {
+        grid-template-columns: 1fr;
+    }
+
+    .navigation-panel .route-info-item {
+        min-height: 82px;
+    }
+}
+
+
+@media (max-width: 760px) {
+
+    .dashboard-lower-grid {
+        gap: 14px;
+    }
+
+    .dashboard-lower-grid .direction-content {
+        padding: 22px;
+        gap: 20px;
+    }
+
+    .dashboard-lower-grid .direction-arrow {
+        width: 88px;
+        height: 88px;
+
+        flex-basis: 88px;
+
+        font-size: 44px;
+    }
+
+    .dashboard-lower-grid .performance-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .navigation-panel .venue-graph {
+        width: calc(100% - 28px);
+        min-height: 225px;
+
+        margin: 14px auto;
+    }
+
+    .navigation-panel .graph-node {
+        width: 50px;
+        height: 50px;
+
+        font-size: 12px;
+    }
+
+    .navigation-panel .exit-node {
+        width: 64px;
+    }
+}
+
+
+@media (max-width: 520px) {
+
+    .dashboard-lower-grid .direction-content {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .dashboard-lower-grid .direction-arrow {
+        width: 72px;
+        height: 72px;
+
+        flex-basis: 72px;
+
+        border-radius: 16px;
+
+        font-size: 36px;
+    }
+
+    .dashboard-lower-grid .direction-information strong {
+        font-size: 21px;
+    }
+
+    .dashboard-lower-grid .performance-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .navigation-panel .venue-graph {
+        min-height: 205px;
+    }
+}
+
