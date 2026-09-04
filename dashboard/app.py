@@ -59,8 +59,10 @@ app = Flask(__name__)
 
 
 # ============================================================
-# CONFIGURATION
+# INPUT CONFIGURATION
 # ============================================================
+
+INPUT_MODE = "CAMERA"
 
 VIDEO_PATH = os.path.join(
     BASE_DIR,
@@ -68,9 +70,12 @@ VIDEO_PATH = os.path.join(
     "crowd.mp4"
 )
 
-IMAGE_SIZE = 320
+CAMERA_INDEX = 0
 
-PROCESS_EVERY_N_FRAMES = 2
+CAMERA_WIDTH = 640
+CAMERA_HEIGHT = 480
+
+IMAGE_SIZE = 320
 
 GOAL_NODE = "Exit"
 
@@ -82,7 +87,7 @@ VALID_ZONES = [
 
 
 # ============================================================
-# INITIALIZE CROWDSENSE COMPONENTS
+# COMPONENTS
 # ============================================================
 
 detector = PersonDetector(
@@ -92,29 +97,25 @@ detector = PersonDetector(
 
 tracker = PersonTracker()
 
-trajectory_manager = (
-    TrajectoryManager()
+trajectory_manager = TrajectoryManager()
+
+risk_manager = RiskManager(
+    zone_capacities={
+        "Zone A": 8,
+        "Zone B": 2,
+        "Zone C": 8
+    }
 )
 
-risk_manager = (
-    RiskManager()
-)
+person_risk_manager = PersonRiskManager()
 
-person_risk_manager = (
-    PersonRiskManager()
-)
+safe_direction_manager = SafeDirectionManager()
 
-safe_direction_manager = (
-    SafeDirectionManager()
-)
-
-zone_transition_manager = (
-    ZoneTransitionManager()
-)
+zone_transition_manager = ZoneTransitionManager()
 
 
 # ============================================================
-# NAVIGATION COMPONENTS
+# NAVIGATION
 # ============================================================
 
 map_config = MapConfig()
@@ -129,7 +130,7 @@ route_managers = {}
 
 
 # ============================================================
-# SHARED DASHBOARD STATE
+# DASHBOARD STATE
 # ============================================================
 
 state_lock = threading.Lock()
@@ -167,12 +168,34 @@ dashboard_state = {
 
     "fps": 0.0,
 
-    "latency_ms": 0.0
+    "latency_ms": 0.0,
+
+    "input_mode": INPUT_MODE
 }
 
 
 # ============================================================
-# ROUTE MANAGER HELPER
+# SHARED LIVE ANALYTICS OVERLAY
+# ============================================================
+
+analytics_lock = threading.Lock()
+
+latest_analytics = {
+
+    "people": [],
+
+    "zones": {},
+
+    "selected_track_id": None,
+
+    "frame_width": None,
+
+    "frame_height": None
+}
+
+
+# ============================================================
+# ROUTE MANAGER
 # ============================================================
 
 def get_route_manager(
@@ -197,7 +220,7 @@ def get_route_manager(
 
 
 # ============================================================
-# PERSON SELECTION HELPER
+# PERSON SELECTION
 # ============================================================
 
 def select_dashboard_person(
@@ -205,32 +228,19 @@ def select_dashboard_person(
     requested_track_id
 ):
 
-    # --------------------------------------------------------
-    # MANUAL MODE
-    # --------------------------------------------------------
-
     if requested_track_id != "AUTO":
 
         for person in valid_people:
 
             if (
-                str(
-                    person["track_id"]
-                )
-                == str(
-                    requested_track_id
-                )
+                str(person["track_id"])
+                ==
+                str(requested_track_id)
             ):
-
                 return person
 
         return None
 
-
-    # --------------------------------------------------------
-    # AUTO MODE
-    # Priority 1: HIGH-risk person
-    # --------------------------------------------------------
 
     for person in valid_people:
 
@@ -238,17 +248,10 @@ def select_dashboard_person(
             person["person_risk"]
             == "HIGH"
         ):
-
             return person
 
 
-    # --------------------------------------------------------
-    # AUTO MODE
-    # Priority 2: first valid person
-    # --------------------------------------------------------
-
     if valid_people:
-
         return valid_people[0]
 
 
@@ -256,7 +259,7 @@ def select_dashboard_person(
 
 
 # ============================================================
-# PERSON JSON HELPER
+# PERSON JSON
 # ============================================================
 
 def person_to_json(
@@ -270,70 +273,66 @@ def person_to_json(
     return {
 
         "track_id":
-            person[
-                "track_id"
-            ],
+            person["track_id"],
 
         "current_zone":
-            person[
-                "current_zone"
-            ],
+            person["current_zone"],
 
         "direction":
-            person[
-                "direction"
-            ],
+            person["direction"],
 
         "target_zone":
-            person[
-                "target_zone"
-            ],
+            person["target_zone"],
 
         "risk":
-            person[
-                "person_risk"
-            ],
+            person["person_risk"],
 
         "safe_direction":
-            person[
-                "safe_direction"
-            ],
+            person["safe_direction"],
 
         "safe_zone":
-            person[
-                "safe_zone"
-            ]
+            person["safe_zone"]
     }
 
 
 # ============================================================
-# VIDEO LOOP RESET
+# RESET
 # ============================================================
 
-def reset_video_session():
-    """
-    Reset playback-specific state when the recorded video
-    reaches the end and starts again from frame 0.
-    """
+def reset_processing_session():
 
-    global tracker
     global trajectory_manager
     global zone_transition_manager
 
-    # Reset DeepSORT tracking state.
+
     tracker.reset()
 
-    # Reset trajectory histories so coordinates from the
-    # previous video loop do not leak into the new loop.
-    trajectory_manager = TrajectoryManager()
+    trajectory_manager = (
+        TrajectoryManager()
+    )
 
-    # Reset zone-transition histories.
-    zone_transition_manager = ZoneTransitionManager()
+    zone_transition_manager = (
+        ZoneTransitionManager()
+    )
 
-    # Clear cached dynamic-route managers from old track IDs.
     route_managers.clear()
 
-    # Reset dashboard state that belongs to the old playback.
+
+    with analytics_lock:
+
+        latest_analytics[
+            "people"
+        ] = []
+
+        latest_analytics[
+            "zones"
+        ] = {}
+
+        latest_analytics[
+            "selected_track_id"
+        ] = None
+
+
     with state_lock:
 
         dashboard_state[
@@ -343,10 +342,6 @@ def reset_video_session():
         dashboard_state[
             "selected_person"
         ] = None
-
-        dashboard_state[
-            "selected_track_id"
-        ] = "AUTO"
 
         dashboard_state[
             "navigation"
@@ -362,87 +357,354 @@ def reset_video_session():
 
 
 # ============================================================
-# VIDEO GENERATOR
+# LIVE CAMERA SERVICE
 # ============================================================
 
-def generate_frames():
+class LiveCameraService:
+    """
+    Three-part live architecture:
 
-    cap = cv2.VideoCapture(
-        VIDEO_PATH
-    )
+    1. Camera thread:
+       continuously captures newest frame.
 
+    2. AI thread:
+       processes latest available frame using RT-DETR,
+       DeepSORT, risk and navigation.
 
-    if not cap.isOpened():
+    3. Browser stream:
+       independently streams current webcam image and
+       draws the latest AI metadata.
 
-        raise FileNotFoundError(
-            f"Could not open video: "
-            f"{VIDEO_PATH}"
+    Result:
+    slow AI does not freeze the webcam preview.
+    """
+
+    def __init__(
+        self,
+        camera_index=0,
+        width=640,
+        height=480
+    ):
+
+        self.camera_index = (
+            camera_index
+        )
+
+        self.width = width
+        self.height = height
+
+        self.cap = None
+
+        self.running = False
+
+        self.raw_frame = None
+
+        self.frame_id = 0
+
+        self.last_ai_frame_id = -1
+
+        self.frame_lock = (
+            threading.Lock()
+        )
+
+        self.capture_thread = None
+
+        self.ai_thread = None
+
+        self.zone_manager = None
+
+        self.started = False
+
+        self.start_lock = (
+            threading.Lock()
         )
 
 
-    frame_width = int(
-        cap.get(
-            cv2.CAP_PROP_FRAME_WIDTH
-        )
-    )
+    # ========================================================
+    # START SERVICE
+    # ========================================================
+
+    def start(self):
+
+        with self.start_lock:
+
+            if self.started:
+                return
 
 
-    frame_height = int(
-        cap.get(
-            cv2.CAP_PROP_FRAME_HEIGHT
-        )
-    )
-
-
-    zone_manager = ZoneManager(
-        frame_width,
-        frame_height
-    )
-
-
-    frame_number = 0
-
-
-    while True:
-
-        # ====================================================
-        # READ FRAME
-        # ====================================================
-
-        success, frame = cap.read()
-
-
-        if not success:
-
-            # ------------------------------------------------
-            # Recorded video reached the end.
-            # Restart from frame 0 and clear playback-specific
-            # tracking, trajectory and routing state.
-            # ------------------------------------------------
-
-            cap.set(
-                cv2.CAP_PROP_POS_FRAMES,
-                0
+            print(
+                "[CrowdSense] Starting "
+                "live camera service..."
             )
 
-            frame_number = 0
 
-            reset_video_session()
-
-            continue
-
-
-        frame_number += 1
+            self.cap = cv2.VideoCapture(
+                self.camera_index,
+                cv2.CAP_DSHOW
+            )
 
 
-        if (
-            frame_number
-            % PROCESS_EVERY_N_FRAMES
-            != 0
-        ):
+            if not self.cap.isOpened():
 
-            continue
+                print(
+                    "[CrowdSense] DirectShow failed. "
+                    "Trying default camera backend..."
+                )
 
+                self.cap.release()
+
+                self.cap = cv2.VideoCapture(
+                    self.camera_index
+                )
+
+
+            if not self.cap.isOpened():
+
+                raise RuntimeError(
+                    f"Could not open camera "
+                    f"index {self.camera_index}"
+                )
+
+
+            self.cap.set(
+                cv2.CAP_PROP_FRAME_WIDTH,
+                self.width
+            )
+
+            self.cap.set(
+                cv2.CAP_PROP_FRAME_HEIGHT,
+                self.height
+            )
+
+            self.cap.set(
+                cv2.CAP_PROP_BUFFERSIZE,
+                1
+            )
+
+
+            success, frame = (
+                self.cap.read()
+            )
+
+
+            if not success:
+
+                self.cap.release()
+
+                raise RuntimeError(
+                    "Camera opened but first "
+                    "frame could not be read."
+                )
+
+
+            frame_height, frame_width = (
+                frame.shape[:2]
+            )
+
+
+            self.zone_manager = (
+                ZoneManager(
+                    frame_width,
+                    frame_height
+                )
+            )
+
+
+            with self.frame_lock:
+
+                self.raw_frame = (
+                    frame.copy()
+                )
+
+                self.frame_id = 1
+
+
+            with analytics_lock:
+
+                latest_analytics[
+                    "frame_width"
+                ] = frame_width
+
+                latest_analytics[
+                    "frame_height"
+                ] = frame_height
+
+
+            self.running = True
+
+            self.started = True
+
+
+            self.capture_thread = (
+                threading.Thread(
+                    target=self._capture_loop,
+                    daemon=True
+                )
+            )
+
+
+            self.ai_thread = (
+                threading.Thread(
+                    target=self._ai_loop,
+                    daemon=True
+                )
+            )
+
+
+            self.capture_thread.start()
+
+            self.ai_thread.start()
+
+
+            print(
+                "[CrowdSense] Camera service ready:"
+            )
+
+            print(
+                f"  Resolution : "
+                f"{frame_width}x{frame_height}"
+            )
+
+            print(
+                "  Capture    : Background Thread"
+            )
+
+            print(
+                "  AI         : Background Thread"
+            )
+
+            print(
+                "  Preview    : Independent Stream"
+            )
+
+
+    # ========================================================
+    # CAMERA CAPTURE LOOP
+    # ========================================================
+
+    def _capture_loop(self):
+
+        while self.running:
+
+            success, frame = (
+                self.cap.read()
+            )
+
+
+            if not success:
+
+                time.sleep(
+                    0.01
+                )
+
+                continue
+
+
+            with self.frame_lock:
+
+                self.raw_frame = frame
+
+                self.frame_id += 1
+
+
+    # ========================================================
+    # GET CURRENT RAW FRAME
+    # ========================================================
+
+    def get_latest_frame(self):
+
+        with self.frame_lock:
+
+            if self.raw_frame is None:
+
+                return (
+                    None,
+                    self.frame_id
+                )
+
+
+            return (
+                self.raw_frame.copy(),
+                self.frame_id
+            )
+
+
+    # ========================================================
+    # AI PROCESSING LOOP
+    # ========================================================
+
+    def _ai_loop(self):
+
+        print(
+            "[CrowdSense] AI worker started."
+        )
+
+
+        while self.running:
+
+            frame, current_frame_id = (
+                self.get_latest_frame()
+            )
+
+
+            if frame is None:
+
+                time.sleep(
+                    0.01
+                )
+
+                continue
+
+
+            # Don't repeatedly process exactly the
+            # same captured camera frame.
+            if (
+                current_frame_id
+                ==
+                self.last_ai_frame_id
+            ):
+
+                time.sleep(
+                    0.005
+                )
+
+                continue
+
+
+            self.last_ai_frame_id = (
+                current_frame_id
+            )
+
+
+            try:
+
+                self._process_ai_frame(
+                    frame
+                )
+
+            except Exception as error:
+
+                print(
+                    "[CrowdSense] AI worker error:"
+                )
+
+                print(
+                    error
+                )
+
+                time.sleep(
+                    0.1
+                )
+
+
+    # ========================================================
+    # PROCESS ONE AI FRAME
+    # ========================================================
+
+    def _process_ai_frame(
+        self,
+        frame
+    ):
 
         frame_start = (
             time.perf_counter()
@@ -450,7 +712,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 1: RT-DETR PERSON DETECTION
+        # RT-DETR
         # ====================================================
 
         detections = (
@@ -461,7 +723,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 2: DEEPSORT TRACKING
+        # DEEPSORT
         # ====================================================
 
         tracks = tracker.update(
@@ -471,8 +733,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 3:
-        # TRAJECTORY + DIRECTION + CAMERA ZONE
+        # TRAJECTORIES
         # ====================================================
 
         person_centers = []
@@ -482,7 +743,13 @@ def generate_frames():
 
         for track in tracks:
 
+            # tracker.py already filters these,
+            # but retaining this safeguard is fine.
             if not track.is_confirmed():
+                continue
+
+
+            if track.time_since_update > 0:
                 continue
 
 
@@ -491,7 +758,12 @@ def generate_frames():
             )
 
 
-            left, top, right, bottom = map(
+            (
+                left,
+                top,
+                right,
+                bottom
+            ) = map(
                 int,
                 track.to_ltrb()
             )
@@ -519,7 +791,7 @@ def generate_frames():
 
 
             current_zone = (
-                zone_manager.get_zone(
+                self.zone_manager.get_zone(
                     center
                 )
             )
@@ -563,18 +835,18 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 4: ZONE COUNTS
+        # ZONE COUNTS
         # ====================================================
 
         zone_counts = (
-            zone_manager.count_people(
+            self.zone_manager.count_people(
                 person_centers
             )
         )
 
 
         # ====================================================
-        # STEP 5: ZONE RISKS
+        # ZONE RISKS
         # ====================================================
 
         zone_risks = (
@@ -585,8 +857,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 6:
-        # PERSON RISK + SAFE DIRECTION
+        # PERSON-SPECIFIC ANALYSIS
         # ====================================================
 
         analyzed_people = []
@@ -595,16 +866,11 @@ def generate_frames():
         for person in tracked_people:
 
             current_zone = (
-                person[
-                    "current_zone"
-                ]
+                person["current_zone"]
             )
 
-
             direction = (
-                person[
-                    "direction"
-                ]
+                person["direction"]
             )
 
 
@@ -654,11 +920,6 @@ def generate_frames():
             })
 
 
-        # ====================================================
-        # STEP 7:
-        # VALID PERSONS INSIDE CAMERA ZONES
-        # ====================================================
-
         valid_people = [
 
             person
@@ -675,8 +936,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 8:
-        # AUTO / MANUAL PERSON SELECTION
+        # SELECT PERSON
         # ====================================================
 
         with state_lock:
@@ -698,8 +958,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 9:
-        # CROWD-AWARE A* FOR SELECTED PERSON
+        # NAVIGATION
         # ====================================================
 
         navigation_data = None
@@ -770,234 +1029,34 @@ def generate_frames():
                             "rerouted"
                         ]
                 }
-                        # ====================================================
-        # STEP 10:
-        # DRAW TRACKED PEOPLE
-        # ====================================================
-
-        if selected_person is not None:
-
-            selected_track_string = str(
-                selected_person[
-                    "track_id"
-                ]
-            )
-
-        else:
-
-            selected_track_string = None
-
-
-        for person in analyzed_people:
-
-            track_id = (
-                person[
-                    "track_id"
-                ]
-            )
-
-
-            left, top, right, bottom = (
-                person[
-                    "bbox"
-                ]
-            )
-
-
-            center = (
-                person[
-                    "center"
-                ]
-            )
-
-
-            # Selected person highlighted differently
-            if (
-                selected_track_string
-                is not None
-                and str(track_id)
-                == selected_track_string
-            ):
-
-                box_color = (
-                    255,
-                    180,
-                    0
-                )
-
-                box_thickness = 3
-
-            else:
-
-                box_color = (
-                    0,
-                    255,
-                    0
-                )
-
-                box_thickness = 2
-
-
-            cv2.rectangle(
-                frame,
-                (left, top),
-                (right, bottom),
-                box_color,
-                box_thickness
-            )
-
-
-            cv2.circle(
-                frame,
-                center,
-                4,
-                (0, 0, 255),
-                -1
-            )
-
-
-            label = (
-                f"ID:{track_id}"
-            )
-
-
-            cv2.putText(
-                frame,
-                label,
-                (
-                    left,
-                    max(
-                        top - 8,
-                        20
-                    )
-                ),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.45,
-                box_color,
-                1
-            )
 
 
         # ====================================================
-        # STEP 11:
-        # DRAW CAMERA ZONES
-        # ====================================================
-
-        for (
-            zone_name,
-            (
-                x1,
-                y1,
-                x2,
-                y2
-            )
-        ) in zone_manager.zones.items():
-
-
-            risk_level = (
-                zone_risks[
-                    zone_name
-                ][
-                    "risk"
-                ]
-            )
-
-
-            count = (
-                zone_counts[
-                    zone_name
-                ]
-            )
-
-
-            # OpenCV uses BGR
-            if risk_level == "LOW":
-
-                zone_color = (
-                    80,
-                    220,
-                    150
-                )
-
-            elif risk_level == "MEDIUM":
-
-                zone_color = (
-                    0,
-                    190,
-                    255
-                )
-
-            else:
-
-                zone_color = (
-                    70,
-                    70,
-                    255
-                )
-
-
-            cv2.rectangle(
-                frame,
-                (x1, y1),
-                (x2, y2),
-                zone_color,
-                2
-            )
-
-
-            zone_text = (
-                f"{zone_name}: "
-                f"{count} | "
-                f"{risk_level}"
-            )
-
-
-            cv2.putText(
-                frame,
-                zone_text,
-                (
-                    x1 + 8,
-                    25
-                ),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                zone_color,
-                2
-            )
-
-
-        # ====================================================
-        # STEP 12:
         # PERFORMANCE
         # ====================================================
 
         processing_time = (
             time.perf_counter()
-            - frame_start
+            -
+            frame_start
         )
 
 
-        if processing_time > 0:
-
-            fps = (
-                1.0
-                / processing_time
-            )
-
-        else:
-
-            fps = 0.0
+        fps = (
+            1.0 / processing_time
+            if processing_time > 0
+            else 0.0
+        )
 
 
         latency_ms = (
             processing_time
-            * 1000
+            * 1000.0
         )
 
 
         # ====================================================
-        # STEP 13:
-        # LIVE ZONE JSON
+        # DASHBOARD ZONE DATA
         # ====================================================
 
         live_zones = {}
@@ -1042,11 +1101,6 @@ def generate_frames():
             }
 
 
-        # ====================================================
-        # STEP 14:
-        # ALL VALID TRACKED PEOPLE JSON
-        # ====================================================
-
         people_json = [
 
             person_to_json(
@@ -1057,11 +1111,6 @@ def generate_frames():
         ]
 
 
-        # ====================================================
-        # STEP 15:
-        # SELECTED PERSON JSON
-        # ====================================================
-
         person_json = (
             person_to_json(
                 selected_person
@@ -1070,8 +1119,7 @@ def generate_frames():
 
 
         # ====================================================
-        # STEP 16:
-        # UPDATE SHARED DASHBOARD STATE
+        # UPDATE API STATE
         # ====================================================
 
         with state_lock:
@@ -1080,21 +1128,17 @@ def generate_frames():
                 "zones"
             ] = live_zones
 
-
             dashboard_state[
                 "tracked_people"
             ] = people_json
-
 
             dashboard_state[
                 "selected_person"
             ] = person_json
 
-
             dashboard_state[
                 "navigation"
             ] = navigation_data
-
 
             dashboard_state[
                 "fps"
@@ -1103,7 +1147,6 @@ def generate_frames():
                 2
             )
 
-
             dashboard_state[
                 "latency_ms"
             ] = round(
@@ -1111,19 +1154,402 @@ def generate_frames():
                 1
             )
 
+            dashboard_state[
+                "input_mode"
+            ] = "CAMERA"
+
 
         # ====================================================
-        # STEP 17:
-        # JPEG ENCODING FOR BROWSER STREAM
+        # UPDATE LIGHTWEIGHT DRAWING DATA
         # ====================================================
+
+        selected_track_id = None
+
+
+        if selected_person is not None:
+
+            selected_track_id = str(
+                selected_person[
+                    "track_id"
+                ]
+            )
+
+
+        with analytics_lock:
+
+            latest_analytics[
+                "people"
+            ] = [
+
+                {
+                    "track_id":
+                        person[
+                            "track_id"
+                        ],
+
+                    "bbox":
+                        person[
+                            "bbox"
+                        ],
+
+                    "center":
+                        person[
+                            "center"
+                        ]
+                }
+
+                for person in analyzed_people
+            ]
+
+
+            latest_analytics[
+                "zones"
+            ] = {
+
+                zone_name: {
+                    "count":
+                        zone_counts.get(
+                            zone_name,
+                            0
+                        ),
+
+                    "risk":
+                        zone_risks.get(
+                            zone_name,
+                            {}
+                        ).get(
+                            "risk",
+                            "UNKNOWN"
+                        )
+                }
+
+                for zone_name in VALID_ZONES
+            }
+
+
+            latest_analytics[
+                "selected_track_id"
+            ] = selected_track_id
+                # ========================================================
+    # DRAW CURRENT ANALYTICS ON LATEST RAW FRAME
+    # ========================================================
+
+    def draw_overlay(
+        self,
+        frame
+    ):
+
+        with analytics_lock:
+
+            people = [
+                person.copy()
+                for person
+                in latest_analytics[
+                    "people"
+                ]
+            ]
+
+            zones = {
+                name: data.copy()
+                for name, data
+                in latest_analytics[
+                    "zones"
+                ].items()
+            }
+
+            selected_track_id = (
+                latest_analytics[
+                    "selected_track_id"
+                ]
+            )
+
+
+        # ====================================================
+        # DRAW CAMERA ZONES
+        # ====================================================
+
+        for (
+            zone_name,
+            (
+                x1,
+                y1,
+                x2,
+                y2
+            )
+        ) in self.zone_manager.zones.items():
+
+
+            zone_data = zones.get(
+                zone_name,
+                {}
+            )
+
+
+            risk = zone_data.get(
+                "risk",
+                "LOW"
+            )
+
+
+            count = zone_data.get(
+                "count",
+                0
+            )
+
+
+            if risk == "LOW":
+
+                zone_color = (
+                    80,
+                    220,
+                    150
+                )
+
+
+            elif risk == "MEDIUM":
+
+                zone_color = (
+                    0,
+                    190,
+                    255
+                )
+
+
+            else:
+
+                zone_color = (
+                    70,
+                    70,
+                    255
+                )
+
+
+            cv2.rectangle(
+                frame,
+                (x1, y1),
+                (x2, y2),
+                zone_color,
+                2
+            )
+
+
+            cv2.putText(
+                frame,
+                (
+                    f"{zone_name}: "
+                    f"{count} | "
+                    f"{risk}"
+                ),
+                (
+                    x1 + 8,
+                    25
+                ),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                zone_color,
+                2
+            )
+
+
+        # ====================================================
+        # DRAW PEOPLE
+        # ====================================================
+
+        for person in people:
+
+            track_id = (
+                person[
+                    "track_id"
+                ]
+            )
+
+
+            (
+                left,
+                top,
+                right,
+                bottom
+            ) = person[
+                "bbox"
+            ]
+
+
+            center = (
+                person[
+                    "center"
+                ]
+            )
+
+
+            if (
+                selected_track_id
+                is not None
+                and
+                str(track_id)
+                ==
+                str(selected_track_id)
+            ):
+
+                box_color = (
+                    255,
+                    180,
+                    0
+                )
+
+                thickness = 3
+
+
+            else:
+
+                box_color = (
+                    0,
+                    255,
+                    0
+                )
+
+                thickness = 2
+
+
+            cv2.rectangle(
+                frame,
+                (
+                    int(left),
+                    int(top)
+                ),
+                (
+                    int(right),
+                    int(bottom)
+                ),
+                box_color,
+                thickness
+            )
+
+
+            cv2.circle(
+                frame,
+                (
+                    int(center[0]),
+                    int(center[1])
+                ),
+                4,
+                (
+                    0,
+                    0,
+                    255
+                ),
+                -1
+            )
+
+
+            cv2.putText(
+                frame,
+                f"ID:{track_id}",
+                (
+                    int(left),
+                    max(
+                        int(top) - 8,
+                        20
+                    )
+                ),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                box_color,
+                1
+            )
+
+
+        return frame
+
+
+    # ========================================================
+    # STOP
+    # ========================================================
+
+    def stop(self):
+
+        self.running = False
+
+
+        if (
+            self.capture_thread
+            is not None
+        ):
+
+            self.capture_thread.join(
+                timeout=1.0
+            )
+
+
+        if (
+            self.ai_thread
+            is not None
+        ):
+
+            self.ai_thread.join(
+                timeout=1.0
+            )
+
+
+        if self.cap is not None:
+
+            self.cap.release()
+
+
+        self.started = False
+
+
+# ============================================================
+# GLOBAL LIVE CAMERA INSTANCE
+# ============================================================
+
+live_camera = LiveCameraService(
+    camera_index=CAMERA_INDEX,
+    width=CAMERA_WIDTH,
+    height=CAMERA_HEIGHT
+)
+
+
+# ============================================================
+# LIVE CAMERA MJPEG GENERATOR
+# ============================================================
+
+def generate_live_camera_frames():
+
+    live_camera.start()
+
+
+    while True:
+
+        frame, _ = (
+            live_camera.get_latest_frame()
+        )
+
+
+        if frame is None:
+
+            time.sleep(
+                0.01
+            )
+
+            continue
+
+
+        # Draw latest available analytics
+        # without waiting for RT-DETR.
+        display_frame = (
+            live_camera.draw_overlay(
+                frame
+            )
+        )
+
 
         success, buffer = (
             cv2.imencode(
                 ".jpg",
-                frame,
+                display_frame,
                 [
                     cv2.IMWRITE_JPEG_QUALITY,
-                    80
+                    75
                 ]
             )
         )
@@ -1141,8 +1567,700 @@ def generate_frames():
         yield (
             b"--frame\r\n"
             b"Content-Type: image/jpeg\r\n\r\n"
-            + frame_bytes
-            + b"\r\n"
+            +
+            frame_bytes
+            +
+            b"\r\n"
+        )
+
+
+        # Browser preview target ~20 FPS.
+        # Actual webcam/HTTP speed may vary.
+        time.sleep(
+            0.05
+        )
+
+
+# ============================================================
+# RECORDED VIDEO MODE
+# ============================================================
+
+def generate_recorded_video_frames():
+
+    cap = cv2.VideoCapture(
+        VIDEO_PATH
+    )
+
+
+    if not cap.isOpened():
+
+        raise RuntimeError(
+            f"Could not open video: "
+            f"{VIDEO_PATH}"
+        )
+
+
+    zone_manager = None
+
+
+    try:
+
+        while True:
+
+            success, frame = (
+                cap.read()
+            )
+
+
+            if not success:
+
+                cap.set(
+                    cv2.CAP_PROP_POS_FRAMES,
+                    0
+                )
+
+                reset_processing_session()
+
+                zone_manager = None
+
+                continue
+
+
+            if zone_manager is None:
+
+                height, width = (
+                    frame.shape[:2]
+                )
+
+                zone_manager = (
+                    ZoneManager(
+                        width,
+                        height
+                    )
+                )
+
+
+            frame_start = (
+                time.perf_counter()
+            )
+
+
+            detections = (
+                detector.detect_for_tracking(
+                    frame
+                )
+            )
+
+
+            tracks = tracker.update(
+                detections,
+                frame
+            )
+
+
+            centers = []
+
+            people = []
+
+
+            for track in tracks:
+
+                if not track.is_confirmed():
+                    continue
+
+                if track.time_since_update > 0:
+                    continue
+
+
+                track_id = track.track_id
+
+
+                (
+                    left,
+                    top,
+                    right,
+                    bottom
+                ) = map(
+                    int,
+                    track.to_ltrb()
+                )
+
+
+                bbox = (
+                    left,
+                    top,
+                    right,
+                    bottom
+                )
+
+
+                center = (
+                    trajectory_manager.update(
+                        track_id,
+                        bbox
+                    )
+                )
+
+
+                centers.append(
+                    center
+                )
+
+
+                current_zone = (
+                    zone_manager.get_zone(
+                        center
+                    )
+                )
+
+
+                direction = (
+                    trajectory_manager.get_direction(
+                        track_id
+                    )
+                )
+
+
+                people.append({
+
+                    "track_id":
+                        track_id,
+
+                    "bbox":
+                        bbox,
+
+                    "center":
+                        center,
+
+                    "current_zone":
+                        current_zone,
+
+                    "direction":
+                        direction
+                })
+
+
+            zone_counts = (
+                zone_manager.count_people(
+                    centers
+                )
+            )
+
+
+            zone_risks = (
+                risk_manager.calculate_all_zones(
+                    zone_counts
+                )
+            )
+
+
+            analyzed_people = []
+
+
+            for person in people:
+
+                risk_info = (
+                    person_risk_manager
+                    .calculate_person_risk(
+                        person[
+                            "current_zone"
+                        ],
+                        person[
+                            "direction"
+                        ],
+                        zone_risks
+                    )
+                )
+
+
+                safe_info = (
+                    safe_direction_manager
+                    .recommend(
+                        person[
+                            "current_zone"
+                        ],
+                        person[
+                            "direction"
+                        ],
+                        zone_risks
+                    )
+                )
+
+
+                analyzed_people.append({
+
+                    **person,
+
+                    "target_zone":
+                        risk_info[
+                            "target_zone"
+                        ],
+
+                    "person_risk":
+                        risk_info[
+                            "risk"
+                        ],
+
+                    "safe_direction":
+                        safe_info[
+                            "safe_direction"
+                        ],
+
+                    "safe_zone":
+                        safe_info[
+                            "safe_zone"
+                        ]
+                })
+
+
+            valid_people = [
+
+                person
+
+                for person
+                in analyzed_people
+
+                if (
+                    person[
+                        "current_zone"
+                    ]
+                    in VALID_ZONES
+                )
+            ]
+
+
+            with state_lock:
+
+                requested = str(
+                    dashboard_state.get(
+                        "selected_track_id",
+                        "AUTO"
+                    )
+                )
+
+
+            selected_person = (
+                select_dashboard_person(
+                    valid_people,
+                    requested
+                )
+            )
+
+
+            navigation_data = None
+
+
+            if selected_person is not None:
+
+                start_node = (
+                    map_config.get_map_node(
+                        selected_person[
+                            "current_zone"
+                        ]
+                    )
+                )
+
+
+                if start_node is not None:
+
+                    manager = (
+                        get_route_manager(
+                            selected_person[
+                                "track_id"
+                            ],
+                            start_node
+                        )
+                    )
+
+
+                    result = (
+                        manager.update_route(
+                            start_node,
+                            GOAL_NODE,
+                            zone_risks
+                        )
+                    )
+
+
+                    navigation_data = {
+
+                        "track_id":
+                            selected_person[
+                                "track_id"
+                            ],
+
+                        "start_node":
+                            start_node,
+
+                        "goal_node":
+                            GOAL_NODE,
+
+                        "path":
+                            result[
+                                "path"
+                            ],
+
+                        "cost":
+                            result.get(
+                                "cost"
+                            ),
+
+                        "rerouted":
+                            result[
+                                "rerouted"
+                            ]
+                    }
+
+
+            # =================================================
+            # DRAW VIDEO
+            # =================================================
+
+            selected_id = None
+
+
+            if selected_person is not None:
+
+                selected_id = str(
+                    selected_person[
+                        "track_id"
+                    ]
+                )
+
+
+            for person in analyzed_people:
+
+                (
+                    left,
+                    top,
+                    right,
+                    bottom
+                ) = person[
+                    "bbox"
+                ]
+
+
+                if (
+                    selected_id is not None
+                    and
+                    str(
+                        person[
+                            "track_id"
+                        ]
+                    )
+                    ==
+                    selected_id
+                ):
+
+                    color = (
+                        255,
+                        180,
+                        0
+                    )
+
+                    thickness = 3
+
+                else:
+
+                    color = (
+                        0,
+                        255,
+                        0
+                    )
+
+                    thickness = 2
+
+
+                cv2.rectangle(
+                    frame,
+                    (
+                        left,
+                        top
+                    ),
+                    (
+                        right,
+                        bottom
+                    ),
+                    color,
+                    thickness
+                )
+
+
+                cv2.circle(
+                    frame,
+                    person[
+                        "center"
+                    ],
+                    4,
+                    (
+                        0,
+                        0,
+                        255
+                    ),
+                    -1
+                )
+
+
+                cv2.putText(
+                    frame,
+                    (
+                        f"ID:"
+                        f"{person['track_id']}"
+                    ),
+                    (
+                        left,
+                        max(
+                            top - 8,
+                            20
+                        )
+                    ),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.45,
+                    color,
+                    1
+                )
+
+
+            for (
+                zone_name,
+                (
+                    x1,
+                    y1,
+                    x2,
+                    y2
+                )
+            ) in zone_manager.zones.items():
+
+
+                risk = (
+                    zone_risks[
+                        zone_name
+                    ][
+                        "risk"
+                    ]
+                )
+
+
+                if risk == "LOW":
+
+                    color = (
+                        80,
+                        220,
+                        150
+                    )
+
+                elif risk == "MEDIUM":
+
+                    color = (
+                        0,
+                        190,
+                        255
+                    )
+
+                else:
+
+                    color = (
+                        70,
+                        70,
+                        255
+                    )
+
+
+                cv2.rectangle(
+                    frame,
+                    (
+                        x1,
+                        y1
+                    ),
+                    (
+                        x2,
+                        y2
+                    ),
+                    color,
+                    2
+                )
+
+
+                cv2.putText(
+                    frame,
+                    (
+                        f"{zone_name}: "
+                        f"{zone_counts[zone_name]} "
+                        f"| {risk}"
+                    ),
+                    (
+                        x1 + 8,
+                        25
+                    ),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    color,
+                    2
+                )
+
+
+            processing_time = (
+                time.perf_counter()
+                -
+                frame_start
+            )
+
+
+            fps = (
+                1.0 / processing_time
+                if processing_time > 0
+                else 0.0
+            )
+
+
+            live_zones = {}
+
+
+            for zone_name in VALID_ZONES:
+
+                info = (
+                    zone_risks.get(
+                        zone_name,
+                        {}
+                    )
+                )
+
+
+                live_zones[
+                    zone_name
+                ] = {
+
+                    "count":
+                        zone_counts.get(
+                            zone_name,
+                            0
+                        ),
+
+                    "risk":
+                        info.get(
+                            "risk",
+                            "UNKNOWN"
+                        ),
+
+                    "occupancy":
+                        info.get(
+                            "occupancy_ratio",
+                            0.0
+                        )
+                }
+
+
+            with state_lock:
+
+                dashboard_state[
+                    "zones"
+                ] = live_zones
+
+                dashboard_state[
+                    "tracked_people"
+                ] = [
+
+                    person_to_json(
+                        person
+                    )
+
+                    for person
+                    in valid_people
+                ]
+
+                dashboard_state[
+                    "selected_person"
+                ] = person_to_json(
+                    selected_person
+                )
+
+                dashboard_state[
+                    "navigation"
+                ] = navigation_data
+
+                dashboard_state[
+                    "fps"
+                ] = round(
+                    fps,
+                    2
+                )
+
+                dashboard_state[
+                    "latency_ms"
+                ] = round(
+                    processing_time
+                    * 1000,
+                    1
+                )
+
+                dashboard_state[
+                    "input_mode"
+                ] = "VIDEO"
+
+
+            success, buffer = (
+                cv2.imencode(
+                    ".jpg",
+                    frame,
+                    [
+                        cv2.IMWRITE_JPEG_QUALITY,
+                        80
+                    ]
+                )
+            )
+
+
+            if not success:
+                continue
+
+
+            yield (
+                b"--frame\r\n"
+                b"Content-Type: image/jpeg\r\n\r\n"
+                +
+                buffer.tobytes()
+                +
+                b"\r\n"
+            )
+
+
+    finally:
+
+        cap.release()
+
+
+# ============================================================
+# MAIN FRAME GENERATOR
+# ============================================================
+
+def generate_frames():
+
+    mode = (
+        INPUT_MODE
+        .upper()
+        .strip()
+    )
+
+
+    if mode == "CAMERA":
+
+        yield from (
+            generate_live_camera_frames()
+        )
+
+
+    elif mode == "VIDEO":
+
+        yield from (
+            generate_recorded_video_frames()
+        )
+
+
+    else:
+
+        raise ValueError(
+            "INPUT_MODE must be "
+            "'CAMERA' or 'VIDEO'."
         )
 
 
@@ -1158,10 +2276,6 @@ def home():
     )
 
 
-# ============================================================
-# LIVE VIDEO ROUTE
-# ============================================================
-
 @app.route("/video_feed")
 def video_feed():
 
@@ -1174,10 +2288,6 @@ def video_feed():
     )
 
 
-# ============================================================
-# LIVE DASHBOARD STATUS API
-# ============================================================
-
 @app.route("/api/status")
 def api_status():
 
@@ -1187,10 +2297,6 @@ def api_status():
             dashboard_state
         )
 
-
-# ============================================================
-# AUTO / MANUAL PERSON SELECTION API
-# ============================================================
 
 @app.route(
     "/api/select_person",
@@ -1206,7 +2312,7 @@ def select_person():
     )
 
 
-    requested = (
+    requested = str(
         data.get(
             "track_id",
             "AUTO"
@@ -1214,19 +2320,10 @@ def select_person():
     )
 
 
-    if requested is None:
-
-        requested = "AUTO"
-
-
-    requested = str(
-        requested
-    )
-
-
     if (
         requested.upper()
-        == "AUTO"
+        ==
+        "AUTO"
     ):
 
         requested = "AUTO"
@@ -1250,12 +2347,64 @@ def select_person():
 
 
 # ============================================================
-# START FLASK SERVER
+# START SERVER
 # ============================================================
 
 if __name__ == "__main__":
 
+    print()
+    print(
+        "=============================================="
+    )
+    print(
+        " CrowdSense"
+    )
+    print(
+        " Real-Time Crowd Monitoring"
+    )
+    print(
+        " and Risk-Aware Navigation"
+    )
+    print(
+        "=============================================="
+    )
+
+    print(
+        f"Input Mode       : {INPUT_MODE}"
+    )
+
+    print(
+        f"Camera Index     : {CAMERA_INDEX}"
+    )
+
+    print(
+        f"Camera Request   : "
+        f"{CAMERA_WIDTH}x{CAMERA_HEIGHT}"
+    )
+
+    print(
+        f"RT-DETR Image    : {IMAGE_SIZE}"
+    )
+
+    print(
+        "Architecture     : "
+        "Async Capture + Async AI + Live Preview"
+    )
+
+    print(
+        "Dashboard        : "
+        "http://127.0.0.1:5000"
+    )
+
+    print(
+        "=============================================="
+    )
+    print()
+
+
     app.run(
+        host="127.0.0.1",
+        port=5000,
         debug=True,
         threaded=True,
         use_reloader=False
