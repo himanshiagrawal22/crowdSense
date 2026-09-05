@@ -3,6 +3,349 @@ let latestPeople = [];
 
 
 // ============================================================
+// INPUT SOURCE STATE
+// ============================================================
+
+let sourceSwitchBusy = false;
+
+
+// ============================================================
+// INPUT SOURCE ELEMENTS
+// ============================================================
+
+function getSourceElements() {
+
+    return {
+        cameraButton:
+            document.getElementById("camera-source-btn"),
+
+        videoButton:
+            document.getElementById("video-source-btn"),
+
+        videoInput:
+            document.getElementById("video-upload-input"),
+
+        status:
+            document.getElementById("input-source-status"),
+
+        statusDot:
+            document.getElementById("input-source-status-dot"),
+
+        uploadProgress:
+            document.getElementById("source-upload-progress"),
+
+        sourceBadge:
+            document.getElementById("video-source-badge"),
+
+        liveVideo:
+            document.getElementById("live-video")
+    };
+}
+
+
+// ============================================================
+// SOURCE BUTTON BUSY STATE
+// ============================================================
+
+function setSourceControlsBusy(busy) {
+
+    sourceSwitchBusy = busy;
+
+    const elements = getSourceElements();
+
+    if (elements.cameraButton) {
+        elements.cameraButton.disabled = busy;
+    }
+
+    if (elements.videoButton) {
+        elements.videoButton.disabled = busy;
+    }
+}
+
+
+// ============================================================
+// UPDATE INPUT SOURCE UI
+// ============================================================
+
+function updateInputSourceUI(mode, inputName = null) {
+
+    if (sourceSwitchBusy) {
+        return;
+    }
+
+    const elements = getSourceElements();
+
+    const normalizedMode =
+        String(mode || "CAMERA").toUpperCase();
+
+    if (elements.cameraButton) {
+        elements.cameraButton.classList.toggle(
+            "active",
+            normalizedMode === "CAMERA"
+        );
+    }
+
+    if (elements.videoButton) {
+        elements.videoButton.classList.toggle(
+            "active",
+            normalizedMode === "VIDEO"
+        );
+    }
+
+    let displayText = "LIVE CAMERA";
+
+    if (normalizedMode === "VIDEO") {
+        displayText =
+            inputName
+                ? `VIDEO: ${inputName}`
+                : "UPLOADED VIDEO";
+    }
+
+    if (elements.status) {
+        elements.status.textContent = displayText;
+    }
+
+    if (elements.sourceBadge) {
+        elements.sourceBadge.textContent = displayText;
+    }
+}
+
+
+// ============================================================
+// REFRESH MJPEG STREAM
+// ============================================================
+
+function refreshVideoFeed() {
+
+    const elements = getSourceElements();
+
+    if (!elements.liveVideo) {
+        return;
+    }
+
+    elements.liveVideo.src =
+        `/video_feed?t=${Date.now()}`;
+}
+
+
+// ============================================================
+// RESET FRONTEND PERSON SELECTION
+// ============================================================
+
+function resetFrontendSelection() {
+
+    selectedTrackId = "AUTO";
+
+    const selector =
+        document.getElementById("person-selector");
+
+    if (selector) {
+        selector.value = "AUTO";
+    }
+}
+
+
+// ============================================================
+// SWITCH TO LIVE CAMERA
+// ============================================================
+
+async function switchToCamera() {
+
+    if (sourceSwitchBusy) {
+        return;
+    }
+
+    const elements = getSourceElements();
+
+    try {
+
+        setSourceControlsBusy(true);
+
+        if (elements.status) {
+            elements.status.textContent =
+                "SWITCHING TO LIVE CAMERA...";
+        }
+
+        if (elements.sourceBadge) {
+            elements.sourceBadge.textContent =
+                "SWITCHING...";
+        }
+
+        const response = await fetch(
+            "/api/set_input",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    mode: "CAMERA"
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.error ||
+                "Could not switch to live camera."
+            );
+        }
+
+        resetFrontendSelection();
+        refreshVideoFeed();
+
+        console.log(
+            "[CrowdSense] Input source -> CAMERA"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "[CrowdSense] Camera switch failed:",
+            error
+        );
+
+        if (elements.status) {
+            elements.status.textContent =
+                "CAMERA SWITCH FAILED";
+        }
+
+        if (elements.sourceBadge) {
+            elements.sourceBadge.textContent =
+                "SOURCE ERROR";
+        }
+
+    } finally {
+
+        setSourceControlsBusy(false);
+        await refreshDashboard();
+    }
+}
+
+
+// ============================================================
+// OPEN VIDEO FILE PICKER
+// ============================================================
+
+function chooseVideoFile() {
+
+    if (sourceSwitchBusy) {
+        return;
+    }
+
+    const elements = getSourceElements();
+
+    if (elements.videoInput) {
+        elements.videoInput.click();
+    }
+}
+
+
+// ============================================================
+// UPLOAD VIDEO
+// ============================================================
+
+async function uploadVideo(file) {
+
+    if (!file || sourceSwitchBusy) {
+        return;
+    }
+
+    const elements = getSourceElements();
+
+    const formData = new FormData();
+
+    formData.append(
+        "video",
+        file
+    );
+
+    try {
+
+        setSourceControlsBusy(true);
+
+        if (elements.uploadProgress) {
+            elements.uploadProgress.classList.add(
+                "visible"
+            );
+        }
+
+        if (elements.status) {
+            elements.status.textContent =
+                "UPLOADING VIDEO...";
+        }
+
+        if (elements.sourceBadge) {
+            elements.sourceBadge.textContent =
+                "UPLOADING...";
+        }
+
+        const response = await fetch(
+            "/api/upload_video",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.error ||
+                "Video upload failed."
+            );
+        }
+
+        resetFrontendSelection();
+        refreshVideoFeed();
+
+        console.log(
+            "[CrowdSense] Input source -> VIDEO:",
+            data.input_name
+        );
+
+    } catch (error) {
+
+        console.error(
+            "[CrowdSense] Video upload failed:",
+            error
+        );
+
+        if (elements.status) {
+            elements.status.textContent =
+                "VIDEO UPLOAD FAILED";
+        }
+
+        if (elements.sourceBadge) {
+            elements.sourceBadge.textContent =
+                "SOURCE ERROR";
+        }
+
+    } finally {
+
+        if (elements.uploadProgress) {
+            elements.uploadProgress.classList.remove(
+                "visible"
+            );
+        }
+
+        if (elements.videoInput) {
+            elements.videoInput.value = "";
+        }
+
+        setSourceControlsBusy(false);
+        await refreshDashboard();
+    }
+}
+
+
+
+// ============================================================
 // BASIC HELPERS
 // ============================================================
 
@@ -61,8 +404,13 @@ function updateZone(prefix, zoneData) {
         zoneData.risk ?? "LOW"
     ).toUpperCase();
 
-    const occupancy = Math.round(
+    const rawOccupancy = Math.round(
         (zoneData.occupancy ?? 0) * 100
+    );
+
+    const occupancy = Math.min(
+        Math.max(rawOccupancy, 0),
+        100
     );
 
     setText(
@@ -336,7 +684,7 @@ function updatePersonSelector(
     );
 
     // --------------------------------------------------------
-    // ACTIVE TRACK IDs
+    // ACTIVE TRACK IDS
     // --------------------------------------------------------
 
     for (const person of latestPeople) {
@@ -431,6 +779,34 @@ const mapNodeIds = {
 };
 
 
+// ============================================================
+// USER-FRIENDLY VENUE NODE LABELS
+// ============================================================
+
+const mapNodeLabels = {
+    "A": "Zone A",
+    "B": "Zone B",
+    "C": "Zone C",
+    "D": "Alternate Corridor",
+    "E": "Exit Junction",
+    "Exit": "EXIT"
+};
+
+
+function getMapNodeLabel(nodeName) {
+    return mapNodeLabels[nodeName] || nodeName || "--";
+}
+
+
+function getReadableRoute(path) {
+    if (!Array.isArray(path) || path.length === 0) {
+        return "Waiting...";
+    }
+
+    return path
+        .map(nodeName => getMapNodeLabel(nodeName))
+        .join(" → ");
+}
 // ============================================================
 // SVG EDGE CONFIGURATION
 //
@@ -737,7 +1113,7 @@ function updateNavigation(nav) {
 
     setText(
         "map-node",
-        nav.start_node ?? "--"
+        getMapNodeLabel(nav.start_node)
     );
 
 
@@ -752,9 +1128,7 @@ function updateNavigation(nav) {
 
         setText(
             "route-path",
-            nav.path.join(
-                " → "
-            )
+            getReadableRoute(nav.path)
         );
 
         setText(
@@ -886,6 +1260,16 @@ async function refreshDashboard() {
 
 
         // ====================================================
+        // INPUT SOURCE
+        // ====================================================
+
+        updateInputSourceUI(
+            data.input_mode,
+            data.input_name
+        );
+
+
+        // ====================================================
         // ZONE DATA
         // ====================================================
 
@@ -917,10 +1301,6 @@ async function refreshDashboard() {
                 data.selected_track_id
                 ?? "AUTO"
             );
-
-        // When backend has reset to AUTO
-        // because the video restarted, frontend should
-        // also return to AUTO if the old manual ID vanished.
 
         if (
             backendSelectedId === "AUTO" &&
@@ -1025,10 +1405,72 @@ document.addEventListener(
 
 
 // ============================================================
+// INPUT SOURCE EVENT LISTENERS
+// ============================================================
+
+const cameraSourceButton =
+    document.getElementById(
+        "camera-source-btn"
+    );
+
+const videoSourceButton =
+    document.getElementById(
+        "video-source-btn"
+    );
+
+const videoUploadInput =
+    document.getElementById(
+        "video-upload-input"
+    );
+
+
+if (cameraSourceButton) {
+
+    cameraSourceButton.addEventListener(
+        "click",
+        switchToCamera
+    );
+}
+
+
+if (videoSourceButton) {
+
+    videoSourceButton.addEventListener(
+        "click",
+        chooseVideoFile
+    );
+}
+
+
+if (videoUploadInput) {
+
+    videoUploadInput.addEventListener(
+        "change",
+        async (event) => {
+
+            const files =
+                event.target.files;
+
+            if (
+                !files ||
+                files.length === 0
+            ) {
+                return;
+            }
+
+            await uploadVideo(
+                files[0]
+            );
+        }
+    );
+}
+
+
+// ============================================================
 // START LIVE DASHBOARD
 // ============================================================
 
-// Update text/status information every 500 ms.
+// Update dashboard information every 500 ms.
 setInterval(
     refreshDashboard,
     500
