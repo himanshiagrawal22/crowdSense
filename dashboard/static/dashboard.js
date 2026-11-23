@@ -1,6 +1,6 @@
+
 let selectedTrackId = "AUTO";
 let latestPeople = [];
-
 
 // ============================================================
 // INPUT SOURCE STATE
@@ -8,13 +8,11 @@ let latestPeople = [];
 
 let sourceSwitchBusy = false;
 
-
 // ============================================================
 // INPUT SOURCE ELEMENTS
 // ============================================================
 
 function getSourceElements() {
-
     return {
         cameraButton:
             document.getElementById("camera-source-btn"),
@@ -42,13 +40,11 @@ function getSourceElements() {
     };
 }
 
-
 // ============================================================
 // SOURCE BUTTON BUSY STATE
 // ============================================================
 
 function setSourceControlsBusy(busy) {
-
     sourceSwitchBusy = busy;
 
     const elements = getSourceElements();
@@ -62,13 +58,11 @@ function setSourceControlsBusy(busy) {
     }
 }
 
-
 // ============================================================
 // UPDATE INPUT SOURCE UI
 // ============================================================
 
 function updateInputSourceUI(mode, inputName = null) {
-
     if (sourceSwitchBusy) {
         return;
     }
@@ -95,10 +89,9 @@ function updateInputSourceUI(mode, inputName = null) {
     let displayText = "LIVE CAMERA";
 
     if (normalizedMode === "VIDEO") {
-        displayText =
-            inputName
-                ? `VIDEO: ${inputName}`
-                : "UPLOADED VIDEO";
+        displayText = inputName
+            ? `VIDEO: ${inputName}`
+            : "UPLOADED VIDEO";
     }
 
     if (elements.status) {
@@ -110,13 +103,11 @@ function updateInputSourceUI(mode, inputName = null) {
     }
 }
 
-
 // ============================================================
 // REFRESH MJPEG STREAM
 // ============================================================
 
 function refreshVideoFeed() {
-
     const elements = getSourceElements();
 
     if (!elements.liveVideo) {
@@ -127,13 +118,11 @@ function refreshVideoFeed() {
         `/video_feed?t=${Date.now()}`;
 }
 
-
 // ============================================================
 // RESET FRONTEND PERSON SELECTION
 // ============================================================
 
 function resetFrontendSelection() {
-
     selectedTrackId = "AUTO";
 
     const selector =
@@ -144,13 +133,11 @@ function resetFrontendSelection() {
     }
 }
 
-
 // ============================================================
 // SWITCH TO LIVE CAMERA
 // ============================================================
 
 async function switchToCamera() {
-
     if (sourceSwitchBusy) {
         return;
     }
@@ -158,7 +145,6 @@ async function switchToCamera() {
     const elements = getSourceElements();
 
     try {
-
         setSourceControlsBusy(true);
 
         if (elements.status) {
@@ -203,7 +189,6 @@ async function switchToCamera() {
         );
 
     } catch (error) {
-
         console.error(
             "[CrowdSense] Camera switch failed:",
             error
@@ -220,19 +205,16 @@ async function switchToCamera() {
         }
 
     } finally {
-
         setSourceControlsBusy(false);
         await refreshDashboard();
     }
 }
-
 
 // ============================================================
 // OPEN VIDEO FILE PICKER
 // ============================================================
 
 function chooseVideoFile() {
-
     if (sourceSwitchBusy) {
         return;
     }
@@ -244,13 +226,11 @@ function chooseVideoFile() {
     }
 }
 
-
 // ============================================================
 // UPLOAD VIDEO
 // ============================================================
 
 async function uploadVideo(file) {
-
     if (!file || sourceSwitchBusy) {
         return;
     }
@@ -265,7 +245,6 @@ async function uploadVideo(file) {
     );
 
     try {
-
         setSourceControlsBusy(true);
 
         if (elements.uploadProgress) {
@@ -310,7 +289,6 @@ async function uploadVideo(file) {
         );
 
     } catch (error) {
-
         console.error(
             "[CrowdSense] Video upload failed:",
             error
@@ -327,7 +305,6 @@ async function uploadVideo(file) {
         }
 
     } finally {
-
         if (elements.uploadProgress) {
             elements.uploadProgress.classList.remove(
                 "visible"
@@ -343,8 +320,6 @@ async function uploadVideo(file) {
     }
 }
 
-
-
 // ============================================================
 // BASIC HELPERS
 // ============================================================
@@ -357,13 +332,13 @@ function setText(id, value) {
     }
 }
 
-
 // ============================================================
 // ZONE CARD STYLE
 // ============================================================
 
 function setZoneCardClass(prefix, risk) {
-    const card = document.getElementById(`${prefix}-card`);
+    const card =
+        document.getElementById(`${prefix}-card`);
 
     if (!card) {
         return;
@@ -375,7 +350,8 @@ function setZoneCardClass(prefix, risk) {
         "high"
     );
 
-    const normalized = (risk || "LOW").toLowerCase();
+    const normalized =
+        (risk || "LOW").toLowerCase();
 
     if (
         normalized === "low" ||
@@ -388,9 +364,9 @@ function setZoneCardClass(prefix, risk) {
     }
 }
 
-
 // ============================================================
 // UPDATE ZONE CARD
+// INCLUDING MOVEMENT-BASED CONGESTION
 // ============================================================
 
 function updateZone(prefix, zoneData) {
@@ -401,7 +377,7 @@ function updateZone(prefix, zoneData) {
     const count = zoneData.count ?? 0;
 
     const risk = (
-        zoneData.risk ?? "LOW"
+        zoneData.risk ?? "UNKNOWN"
     ).toUpperCase();
 
     const rawOccupancy = Math.round(
@@ -413,6 +389,8 @@ function updateZone(prefix, zoneData) {
         100
     );
 
+    // PEOPLE COUNT AND FINAL RISK
+
     setText(
         `${prefix}-count`,
         count
@@ -422,6 +400,8 @@ function updateZone(prefix, zoneData) {
         `${prefix}-risk`,
         `${risk} Risk`
     );
+
+    // OCCUPANCY
 
     setText(
         `${prefix}-occupancy`,
@@ -434,21 +414,72 @@ function updateZone(prefix, zoneData) {
         );
 
     if (progress) {
-        const safeValue = Math.min(
-            Math.max(occupancy, 0),
-            100
-        );
-
         progress.style.width =
-            `${safeValue}%`;
+            `${occupancy}%`;
     }
+
+    // AVERAGE MOVEMENT SPEED
+
+    const speed = zoneData.average_speed;
+
+    const speedText = (
+        typeof speed === "number" &&
+        Number.isFinite(speed)
+    )
+        ? `${speed.toFixed(1)} px/s`
+        : "Not available";
+
+    setText(
+        `${prefix}-speed`,
+        speedText
+    );
+
+    // SPEED THRESHOLD
+
+    const threshold =
+        zoneData.speed_threshold;
+
+    const thresholdText = (
+        typeof threshold === "number" &&
+        Number.isFinite(threshold)
+    )
+        ? `${threshold.toFixed(1)} px/s`
+        : "Not configured";
+
+    setText(
+        `${prefix}-speed-threshold`,
+        thresholdText
+    );
+
+    // OCCUPANCY RISK
+
+    const occupancyRisk = (
+        zoneData.occupancy_risk ?? "UNKNOWN"
+    ).toUpperCase();
+
+    setText(
+        `${prefix}-occupancy-risk`,
+        occupancyRisk
+    );
+
+    // CONGESTION RISK
+
+    const congestionRisk = (
+        zoneData.congestion_risk ?? "UNKNOWN"
+    ).toUpperCase();
+
+    setText(
+        `${prefix}-congestion-risk`,
+        congestionRisk
+    );
+
+    // FINAL RISK CARD COLOR
 
     setZoneCardClass(
         prefix,
         risk
     );
 }
-
 
 // ============================================================
 // PERSON RISK STYLE
@@ -488,7 +519,6 @@ function updatePersonRiskStyle(risk) {
         );
     }
 }
-
 
 // ============================================================
 // SELECTED PERSON PANEL
@@ -640,7 +670,6 @@ function updateSelectedPerson(person) {
     );
 }
 
-
 // ============================================================
 // PERSON SELECTOR DROPDOWN
 // ============================================================
@@ -665,9 +694,7 @@ function updatePersonSelector(
 
     selector.innerHTML = "";
 
-    // --------------------------------------------------------
     // AUTO OPTION
-    // --------------------------------------------------------
 
     const autoOption =
         document.createElement(
@@ -683,9 +710,7 @@ function updatePersonSelector(
         autoOption
     );
 
-    // --------------------------------------------------------
     // ACTIVE TRACK IDS
-    // --------------------------------------------------------
 
     for (const person of latestPeople) {
         const option =
@@ -706,9 +731,7 @@ function updatePersonSelector(
         );
     }
 
-    // --------------------------------------------------------
     // CHECK IF CURRENT MANUAL TRACK STILL EXISTS
-    // --------------------------------------------------------
 
     const manualStillVisible =
         latestPeople.some(
@@ -727,10 +750,8 @@ function updatePersonSelector(
         return;
     }
 
-    // --------------------------------------------------------
     // CURRENT TRACK DISAPPEARED
     // TRY BACKEND SELECTION
-    // --------------------------------------------------------
 
     const backendValue =
         String(
@@ -764,7 +785,6 @@ function updatePersonSelector(
     }
 }
 
-
 // ============================================================
 // MAP NODE CONFIGURATION
 // ============================================================
@@ -777,7 +797,6 @@ const mapNodeIds = {
     "E": "map-node-e",
     "Exit": "map-node-exit"
 };
-
 
 // ============================================================
 // USER-FRIENDLY VENUE NODE LABELS
@@ -792,11 +811,9 @@ const mapNodeLabels = {
     "Exit": "EXIT"
 };
 
-
 function getMapNodeLabel(nodeName) {
     return mapNodeLabels[nodeName] || nodeName || "--";
 }
-
 
 function getReadableRoute(path) {
     if (!Array.isArray(path) || path.length === 0) {
@@ -807,9 +824,9 @@ function getReadableRoute(path) {
         .map(nodeName => getMapNodeLabel(nodeName))
         .join(" → ");
 }
+
 // ============================================================
 // SVG EDGE CONFIGURATION
-//
 // Same physical edge is used in both directions.
 // ============================================================
 
@@ -821,13 +838,11 @@ const edgeIds = {
     "B-A":
         "edge-a-b",
 
-
     "B-C":
         "edge-b-c",
 
     "C-B":
         "edge-b-c",
-
 
     "C-Exit":
         "edge-c-exit",
@@ -835,13 +850,11 @@ const edgeIds = {
     "Exit-C":
         "edge-c-exit",
 
-
     "A-D":
         "edge-a-d",
 
     "D-A":
         "edge-a-d",
-
 
     "D-E":
         "edge-d-e",
@@ -849,20 +862,17 @@ const edgeIds = {
     "E-D":
         "edge-d-e",
 
-
     "E-Exit":
         "edge-e-exit",
 
     "Exit-E":
         "edge-e-exit",
 
-
     "B-E":
         "edge-b-e",
 
     "E-B":
         "edge-b-e",
-
 
     "C-E":
         "edge-c-e",
@@ -871,16 +881,13 @@ const edgeIds = {
         "edge-c-e"
 };
 
-
 // ============================================================
 // RESET VENUE MAP
 // ============================================================
 
 function resetMap() {
 
-    // --------------------------------------------------------
     // RESET NODES
-    // --------------------------------------------------------
 
     for (
         const nodeName
@@ -902,9 +909,7 @@ function resetMap() {
         );
     }
 
-    // --------------------------------------------------------
     // RESET SVG EDGES
-    // --------------------------------------------------------
 
     const uniqueEdges =
         new Set(
@@ -932,7 +937,6 @@ function resetMap() {
     }
 }
 
-
 // ============================================================
 // HIGHLIGHT A* ROUTE
 // ============================================================
@@ -948,9 +952,7 @@ function highlightRoute(path) {
         return;
     }
 
-    // --------------------------------------------------------
     // HIGHLIGHT ALL PATH NODES
-    // --------------------------------------------------------
 
     for (
         const nodeName
@@ -975,9 +977,7 @@ function highlightRoute(path) {
         }
     }
 
-    // --------------------------------------------------------
     // START NODE
-    // --------------------------------------------------------
 
     const startNodeName =
         path[0];
@@ -1000,9 +1000,7 @@ function highlightRoute(path) {
         }
     }
 
-    // --------------------------------------------------------
     // GOAL NODE
-    // --------------------------------------------------------
 
     const goalNodeName =
         path[
@@ -1027,9 +1025,7 @@ function highlightRoute(path) {
         }
     }
 
-    // --------------------------------------------------------
     // HIGHLIGHT SVG EDGES
-    // --------------------------------------------------------
 
     for (
         let i = 0;
@@ -1072,7 +1068,6 @@ function highlightRoute(path) {
     }
 }
 
-
 // ============================================================
 // UPDATE GLOBAL NAVIGATION PANEL
 // ============================================================
@@ -1106,20 +1101,14 @@ function updateNavigation(nav) {
         return;
     }
 
-
-    // --------------------------------------------------------
     // CURRENT MAP NODE
-    // --------------------------------------------------------
 
     setText(
         "map-node",
         getMapNodeLabel(nav.start_node)
     );
 
-
-    // --------------------------------------------------------
     // ROUTE
-    // --------------------------------------------------------
 
     if (
         Array.isArray(nav.path) &&
@@ -1156,10 +1145,7 @@ function updateNavigation(nav) {
         resetMap();
     }
 
-
-    // --------------------------------------------------------
     // REROUTING
-    // --------------------------------------------------------
 
     setText(
         "rerouting",
@@ -1169,36 +1155,28 @@ function updateNavigation(nav) {
     );
 }
 
-
 // ============================================================
 // SEND MANUAL/AUTO PERSON SELECTION TO FLASK
 // ============================================================
 
-async function sendPersonSelection(
-    trackId
-) {
+async function sendPersonSelection(trackId) {
 
     try {
 
-        const response =
-            await fetch(
-                "/api/select_person",
-                {
-                    method:
-                        "POST",
+        const response = await fetch(
+            "/api/select_person",
+            {
+                method: "POST",
 
-                    headers: {
-                        "Content-Type":
-                            "application/json"
-                    },
+                headers: {
+                    "Content-Type": "application/json"
+                },
 
-                    body:
-                        JSON.stringify({
-                            track_id:
-                                trackId
-                        })
-                }
-            );
+                body: JSON.stringify({
+                    track_id: trackId
+                })
+            }
+        );
 
         if (!response.ok) {
             console.error(
@@ -1208,27 +1186,22 @@ async function sendPersonSelection(
             return;
         }
 
-        const result =
-            await response.json();
+        const result = await response.json();
 
-        selectedTrackId =
-            String(
-                result.selected_track_id
-                ?? "AUTO"
-            );
+        selectedTrackId = String(
+            result.selected_track_id ?? "AUTO"
+        );
 
         await refreshDashboard();
 
-    }
+    } catch (error) {
 
-    catch (error) {
         console.error(
             "Could not change selected person:",
             error
         );
     }
 }
-
 
 // ============================================================
 // FETCH LIVE DASHBOARD STATUS
@@ -1238,14 +1211,12 @@ async function refreshDashboard() {
 
     try {
 
-        const response =
-            await fetch(
-                "/api/status",
-                {
-                    cache:
-                        "no-store"
-                }
-            );
+        const response = await fetch(
+            "/api/status",
+            {
+                cache: "no-store"
+            }
+        );
 
         if (!response.ok) {
             console.error(
@@ -1255,9 +1226,7 @@ async function refreshDashboard() {
             return;
         }
 
-        const data =
-            await response.json();
-
+        const data = await response.json();
 
         // ====================================================
         // INPUT SOURCE
@@ -1268,13 +1237,11 @@ async function refreshDashboard() {
             data.input_name
         );
 
-
         // ====================================================
-        // ZONE DATA
+        // ZONE-WISE CROWD ANALYSIS
         // ====================================================
 
-        const zones =
-            data.zones || {};
+        const zones = data.zones || {};
 
         updateZone(
             "zone-a",
@@ -1291,16 +1258,13 @@ async function refreshDashboard() {
             zones["Zone C"]
         );
 
-
         // ====================================================
         // PERSON SELECTOR
         // ====================================================
 
-        const backendSelectedId =
-            String(
-                data.selected_track_id
-                ?? "AUTO"
-            );
+        const backendSelectedId = String(
+            data.selected_track_id ?? "AUTO"
+        );
 
         if (
             backendSelectedId === "AUTO" &&
@@ -1308,20 +1272,14 @@ async function refreshDashboard() {
         ) {
 
             const selectedStillExists =
-                (data.tracked_people || [])
-                .some(
+                (data.tracked_people || []).some(
                     person =>
-                        String(
-                            person.track_id
-                        )
-                        === String(
-                            selectedTrackId
-                        )
+                        String(person.track_id) ===
+                        String(selectedTrackId)
                 );
 
             if (!selectedStillExists) {
-                selectedTrackId =
-                    "AUTO";
+                selectedTrackId = "AUTO";
             }
         }
 
@@ -1330,15 +1288,13 @@ async function refreshDashboard() {
             backendSelectedId
         );
 
-
         // ====================================================
-        // SELECTED PERSON
+        // SELECTED PERSON ANALYSIS
         // ====================================================
 
         updateSelectedPerson(
             data.selected_person
         );
-
 
         // ====================================================
         // GLOBAL CROWD-AWARE A* ROUTE
@@ -1348,9 +1304,8 @@ async function refreshDashboard() {
             data.navigation
         );
 
-
         // ====================================================
-        // PERFORMANCE
+        // SYSTEM PERFORMANCE
         // ====================================================
 
         setText(
@@ -1366,9 +1321,9 @@ async function refreshDashboard() {
                 data.latency_ms ?? 0
             ).toFixed(1)} ms`
         );
-    }
 
-    catch (error) {
+    } catch (error) {
+
         console.error(
             "CrowdSense dashboard update failed:",
             error
@@ -1376,9 +1331,8 @@ async function refreshDashboard() {
     }
 }
 
-
 // ============================================================
-// PERSON SELECTOR EVENT
+// PERSON SELECTOR EVENT LISTENER
 // ============================================================
 
 document.addEventListener(
@@ -1386,23 +1340,20 @@ document.addEventListener(
     function(event) {
 
         if (
-            event.target.id !==
-            "person-selector"
+            event.target.id !== "person-selector"
         ) {
             return;
         }
 
-        selectedTrackId =
-            String(
-                event.target.value
-            );
+        selectedTrackId = String(
+            event.target.value
+        );
 
         sendPersonSelection(
             selectedTrackId
         );
     }
 );
-
 
 // ============================================================
 // INPUT SOURCE EVENT LISTENERS
@@ -1423,6 +1374,9 @@ const videoUploadInput =
         "video-upload-input"
     );
 
+// ============================================================
+// CAMERA BUTTON
+// ============================================================
 
 if (cameraSourceButton) {
 
@@ -1432,6 +1386,9 @@ if (cameraSourceButton) {
     );
 }
 
+// ============================================================
+// VIDEO UPLOAD BUTTON
+// ============================================================
 
 if (videoSourceButton) {
 
@@ -1441,6 +1398,9 @@ if (videoSourceButton) {
     );
 }
 
+// ============================================================
+// VIDEO FILE SELECTION
+// ============================================================
 
 if (videoUploadInput) {
 
@@ -1448,8 +1408,7 @@ if (videoUploadInput) {
         "change",
         async (event) => {
 
-            const files =
-                event.target.files;
+            const files = event.target.files;
 
             if (
                 !files ||
@@ -1465,17 +1424,17 @@ if (videoUploadInput) {
     );
 }
 
-
 // ============================================================
 // START LIVE DASHBOARD
 // ============================================================
 
 // Update dashboard information every 500 ms.
+
 setInterval(
     refreshDashboard,
     500
 );
 
-
 // Initial dashboard update.
+
 refreshDashboard();

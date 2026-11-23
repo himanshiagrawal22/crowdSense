@@ -70,3 +70,23 @@ print("Risks:", risks_t2)
 print("Path:", result_t2["path"])
 print("Cost:", result_t2["cost"])
 print("Rerouted:", result_t2["rerouted"])
+
+
+# Test: Starting location changes, risks remain the same
+print("\n----- START NODE CHANGE TEST -----")
+
+result_new_start = route_manager.update_route(
+    "B",
+    "Exit",
+    risks_t2
+)
+
+print("New Start:", "B")
+print("Path:", result_new_start["path"])
+print("Cost:", result_new_start["cost"])
+print("Rerouted:", result_new_start["rerouted"])
+
+assert result_new_start["path"] is not None
+assert result_new_start["path"][0] == "B"
+
+print("Start node change test: PASS")

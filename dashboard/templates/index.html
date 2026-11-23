@@ -7,121 +7,171 @@
     <meta charset="utf-8"/>
 
     <meta
+
         content="width=device-width, initial-scale=1.0"
+
         name="viewport"
+
     />
 
     <title>
+
         CrowdSense Dashboard
+
     </title>
 
     <link
-        href="{{ url_for('static', filename='style.css') }}"
-        rel="stylesheet"
-    />
 
+        href="{{ url_for('static', filename='style.css') }}"
+
+        rel="stylesheet"
+
+    />
 
     <style>
 
         /* =========================================================
+
            CROWD SENSE LAYOUT REFINEMENT
+
            ========================================================= */
 
         .dashboard-lower-grid {
-            display: grid;
-            grid-template-columns:
-                minmax(0, 1.35fr)
-                minmax(340px, 0.65fr);
-            gap: 22px;
-            align-items: stretch;
-            width: 100%;
-        }
 
+            display: grid;
+
+            grid-template-columns:
+
+                minmax(0, 1.35fr)
+
+                minmax(340px, 0.65fr);
+
+            gap: 22px;
+
+            align-items: stretch;
+
+            width: 100%;
+
+        }
 
         .dashboard-lower-grid > .panel {
-            width: 100%;
-            margin: 0;
-            min-width: 0;
-        }
 
+            width: 100%;
+
+            margin: 0;
+
+            min-width: 0;
+
+        }
 
         .dashboard-lower-grid .direction-panel,
-        .dashboard-lower-grid .performance-panel {
-            min-height: 310px;
-        }
 
+        .dashboard-lower-grid .performance-panel {
+
+            min-height: 310px;
+
+        }
 
         .dashboard-lower-grid .direction-content {
-            min-height: 215px;
-            display: flex;
-            align-items: center;
-        }
 
+            min-height: 215px;
+
+            display: flex;
+
+            align-items: center;
+
+        }
 
         .dashboard-lower-grid .performance-grid {
+
             min-height: 215px;
+
         }
 
-
         /* =========================================================
+
            INPUT SOURCE CONTROLS
+
            ========================================================= */
 
         .input-source-bar {
+
             display: flex;
+
             align-items: center;
+
             justify-content: space-between;
+
             gap: 18px;
 
             padding: 14px 18px;
+
             margin-bottom: 16px;
 
             border-radius: 12px;
 
             border:
+
                 1px solid
+
                 rgba(255, 255, 255, 0.08);
 
             background:
+
                 rgba(255, 255, 255, 0.025);
 
             flex-wrap: wrap;
-        }
 
+        }
 
         .input-source-left {
+
             display: flex;
+
             align-items: center;
+
             gap: 14px;
+
             flex-wrap: wrap;
+
         }
 
-
         .input-source-label {
+
             font-size: 12px;
+
             font-weight: 700;
+
             letter-spacing: 0.12em;
 
             color:
+
                 rgba(255, 255, 255, 0.55);
 
             text-transform: uppercase;
-        }
 
+        }
 
         .source-buttons {
+
             display: flex;
+
             align-items: center;
+
             gap: 10px;
+
             flex-wrap: wrap;
+
         }
 
-
         .source-btn {
+
             appearance: none;
 
             border:
+
                 1px solid
+
                 rgba(255, 255, 255, 0.12);
 
             outline: none;
@@ -129,16 +179,21 @@
             border-radius: 9px;
 
             padding:
+
                 9px
+
                 14px;
 
             background:
+
                 rgba(255, 255, 255, 0.045);
 
             color:
+
                 rgba(255, 255, 255, 0.78);
 
             font-size: 12px;
+
             font-weight: 700;
 
             letter-spacing: 0.03em;
@@ -146,78 +201,105 @@
             cursor: pointer;
 
             transition:
+
                 background 0.2s ease,
+
                 border-color 0.2s ease,
+
                 transform 0.2s ease,
+
                 opacity 0.2s ease;
+
         }
 
-
         .source-btn:hover {
+
             background:
+
                 rgba(255, 255, 255, 0.09);
 
             border-color:
+
                 rgba(255, 255, 255, 0.22);
 
             transform:
+
                 translateY(-1px);
+
         }
 
-
         .source-btn.active {
+
             background:
+
                 rgba(48, 190, 125, 0.16);
 
             border-color:
+
                 rgba(48, 190, 125, 0.48);
 
             color:
-                #a8f0ce;
-        }
 
+                #a8f0ce;
+
+        }
 
         .source-btn:disabled {
+
             opacity: 0.48;
+
             cursor: not-allowed;
+
             transform: none;
+
         }
 
-
         .input-source-status {
+
             display: flex;
+
             align-items: center;
+
             gap: 8px;
 
             font-size: 12px;
+
             font-weight: 700;
 
             color:
+
                 rgba(255, 255, 255, 0.66);
 
             min-width: 0;
+
         }
 
-
         .input-source-status-dot {
+
             width: 8px;
+
             height: 8px;
 
             border-radius: 50%;
 
             background:
+
                 #34d399;
 
             box-shadow:
+
                 0 0 12px
+
                 rgba(52, 211, 153, 0.75);
 
             flex:
+
                 0 0 auto;
+
         }
 
-
         #input-source-status {
+
             overflow: hidden;
 
             text-overflow: ellipsis;
@@ -225,314 +307,432 @@
             white-space: nowrap;
 
             max-width: 280px;
+
         }
 
-
         .source-upload-progress {
+
             font-size: 11px;
 
             color:
+
                 rgba(255, 255, 255, 0.48);
 
             display: none;
-        }
 
+        }
 
         .source-upload-progress.visible {
+
             display: inline-block;
+
         }
 
-
         /* =========================================================
+
            VIDEO CONTAINER
+
            ========================================================= */
 
         .video-container {
+
             position: relative;
+
         }
 
-
         .video-source-badge {
+
             position: absolute;
 
             left: 16px;
+
             bottom: 16px;
 
             z-index: 4;
 
             padding:
+
                 7px
+
                 10px;
 
             border-radius: 8px;
 
             background:
+
                 rgba(5, 10, 20, 0.78);
 
             border:
+
                 1px solid
+
                 rgba(255, 255, 255, 0.09);
 
             backdrop-filter:
+
                 blur(8px);
 
             font-size: 11px;
+
             font-weight: 700;
 
             letter-spacing: 0.06em;
 
             color:
+
                 rgba(255, 255, 255, 0.78);
 
             text-transform: uppercase;
 
             pointer-events: none;
+
         }
 
-
         /* =========================================================
+
            GLOBAL NAVIGATION
+
            ========================================================= */
 
         .navigation-panel {
-            width: 100%;
-        }
 
+            width: 100%;
+
+        }
 
         .navigation-panel .venue-graph {
+
             width: calc(100% - 52px);
+
             max-width: 1120px;
+
             min-height: 285px;
+
             margin: 26px auto 24px;
+
         }
 
-
         .navigation-panel .route-information {
+
             display: grid;
 
             grid-template-columns:
-                minmax(180px, 0.85fr)
-                minmax(320px, 2fr)
-                minmax(220px, 0.85fr);
-        }
 
+                minmax(180px, 0.85fr)
+
+                minmax(320px, 2fr)
+
+                minmax(220px, 0.85fr);
+
+        }
 
         .navigation-panel .route-info-item {
-            min-width: 0;
-        }
 
+            min-width: 0;
+
+        }
 
         .navigation-panel #route-path {
+
             overflow-wrap: anywhere;
+
         }
 
-
         /* =========================================================
+
            MAP NODE EXPLANATION
+
            ========================================================= */
 
         .map-node-legend {
+
             display: flex;
+
             align-items: center;
+
             justify-content: center;
+
             gap: 22px;
+
             flex-wrap: wrap;
 
             margin:
+
                 -6px
+
                 auto
+
                 20px;
 
             padding:
+
                 10px
+
                 14px;
 
             width:
+
                 fit-content;
 
             max-width:
+
                 calc(100% - 40px);
 
             border-radius:
+
                 10px;
 
             border:
+
                 1px solid
+
                 rgba(255, 255, 255, 0.08);
 
             background:
+
                 rgba(255, 255, 255, 0.025);
 
             color:
+
                 rgba(255, 255, 255, 0.62);
 
             font-size:
+
                 12px;
+
         }
 
-
         .map-node-legend strong {
+
             color:
+
                 rgba(255, 255, 255, 0.92);
 
             font-weight:
+
                 700;
+
         }
 
-
         .map-node-legend span {
+
             display:
+
                 inline-flex;
 
             align-items:
+
                 center;
 
             gap:
-                6px;
-        }
 
+                6px;
+
+        }
 
         .map-node-legend .legend-separator {
-            opacity:
-                0.35;
-        }
 
+            opacity:
+
+                0.35;
+
+        }
 
         .footer {
+
             margin-top: 22px;
+
         }
 
-
         /* =========================================================
+
            RESPONSIVE
+
            ========================================================= */
 
         @media (max-width: 1100px) {
 
             .dashboard-lower-grid {
-                grid-template-columns: 1fr;
-            }
 
+                grid-template-columns: 1fr;
+
+            }
 
             .dashboard-lower-grid .direction-panel,
-            .dashboard-lower-grid .performance-panel {
-                min-height: auto;
-            }
 
+            .dashboard-lower-grid .performance-panel {
+
+                min-height: auto;
+
+            }
 
             .navigation-panel .route-information {
-                grid-template-columns: 1fr;
-            }
 
+                grid-template-columns: 1fr;
+
+            }
 
             .navigation-panel .route-info-item {
-                border-right: none;
-            }
-        }
 
+                border-right: none;
+
+            }
+
+        }
 
         @media (max-width: 760px) {
 
             .dashboard-lower-grid {
-                gap: 16px;
-            }
 
+                gap: 16px;
+
+            }
 
             .navigation-panel .venue-graph {
-                width: calc(100% - 36px);
-                min-height: 235px;
-                margin: 18px auto;
-            }
 
+                width: calc(100% - 36px);
+
+                min-height: 235px;
+
+                margin: 18px auto;
+
+            }
 
             .input-source-bar {
-                align-items: flex-start;
-                flex-direction: column;
-            }
 
+                align-items: flex-start;
+
+                flex-direction: column;
+
+            }
 
             .input-source-left {
-                width: 100%;
-            }
 
+                width: 100%;
+
+            }
 
             .source-buttons {
-                width: 100%;
-            }
 
+                width: 100%;
+
+            }
 
             .source-btn {
-                flex: 1;
-                min-width: 140px;
-            }
 
+                flex: 1;
+
+                min-width: 140px;
+
+            }
 
             #input-source-status {
+
                 max-width: 220px;
+
             }
 
-
             .map-node-legend {
+
                 gap:
+
                     10px;
 
                 width:
+
                     auto;
 
                 justify-content:
-                    flex-start;
-            }
 
+                    flex-start;
+
+            }
 
             .map-node-legend .legend-separator {
-                display:
-                    none;
-            }
 
+                display:
+
+                    none;
+
+            }
 
             .map-node-legend span {
+
                 width:
+
                     100%;
+
             }
+
+        }
+
+    
+        /* Zone movement and congestion diagnostics */
+        .zone-diagnostics {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.09);
+        }
+        .zone-diagnostic { min-width: 0; }
+        .zone-diagnostic-label {
+            display: block;
+            font-size: 11px;
+            color: rgba(255,255,255,0.58);
+            margin-bottom: 5px;
+        }
+        .zone-diagnostic-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: #e5edf8;
+            overflow-wrap: anywhere;
         }
 
     </style>
 
 </head>
 
-
 <body>
 
-
 <!-- =======================================================
+
      TOP HEADER
-======================================================= -->
+
+\======================================================= -->
 
 <header class="topbar">
 
     <div class="brand">
 
         <div class="brand-icon">
-            CS
-        </div>
 
+            CS
+
+        </div>
 
         <div>
 
             <h1>
+
                 CrowdSense
+
             </h1>
 
             <p>
+
                 Real-Time Crowd Monitoring
+
                 &amp;
+
                 Risk-Aware Navigation
+
             </p>
 
         </div>
 
     </div>
-
 
     <div class="live-status">
 
@@ -544,982 +744,1241 @@
 
 </header>
 
-
 <!-- =======================================================
+
      MAIN DASHBOARD
-======================================================= -->
+
+\======================================================= -->
 
 <main class="dashboard">
 
-
     <!-- ===================================================
+
          LIVE VIDEO
+
     =================================================== -->
 
     <section class="panel video-panel">
 
-
         <div class="panel-header">
 
             <div>
 
                 <span class="eyebrow">
+
                     CAMERA ANALYTICS
+
                 </span>
 
                 <h2>
+
                     Live Crowd Monitoring
+
                 </h2>
 
             </div>
 
-
             <span class="camera-status">
+
                 RT-DETR + DeepSORT
+
             </span>
 
         </div>
 
-
         <!-- =================================================
+
              INPUT SOURCE SELECTION
+
         ================================================= -->
 
         <div class="input-source-bar">
 
-
             <div class="input-source-left">
 
-
                 <span class="input-source-label">
-                    Input Source
-                </span>
 
+                    Input Source
+
+                </span>
 
                 <div class="source-buttons">
 
-
                     <button
+
                         class="source-btn active"
-                        id="camera-source-btn"
-                        type="button"
-                    >
-                        📷 Live Camera
-                    </button>
 
+                        id="camera-source-btn"
+
+                        type="button"
+
+                    >
+
+                        📷 Live Camera
+
+                    </button>
 
                     <button
-                        class="source-btn"
-                        id="video-source-btn"
-                        type="button"
-                    >
-                        🎬 Upload Video
-                    </button>
 
+                        class="source-btn"
+
+                        id="video-source-btn"
+
+                        type="button"
+
+                    >
+
+                        🎬 Upload Video
+
+                    </button>
 
                     <input
-                        accept="
-                            video/mp4,
-                            video/x-msvideo,
-                            video/quicktime,
-                            video/x-matroska,
-                            video/*
-                        "
-                        hidden
-                        id="video-upload-input"
-                        type="file"
-                    />
 
+                        accept="
+
+                            video/mp4,
+
+                            video/x-msvideo,
+
+                            video/quicktime,
+
+                            video/x-matroska,
+
+                            video/*
+
+                        "
+
+                        hidden
+
+                        id="video-upload-input"
+
+                        type="file"
+
+                    />
 
                 </div>
 
             </div>
-
 
             <div class="input-source-status">
 
                 <span
+
                     class="input-source-status-dot"
+
                     id="input-source-status-dot"
+
                 ></span>
 
-
                 <span id="input-source-status">
+
                     LIVE CAMERA
+
                 </span>
 
-
                 <span
+
                     class="source-upload-progress"
+
                     id="source-upload-progress"
+
                 >
+
                     Uploading...
+
                 </span>
 
             </div>
 
-
         </div>
 
-
         <!-- =================================================
+
              VIDEO STREAM
+
         ================================================= -->
 
         <div class="video-container">
 
-
             <img
+
                 alt="CrowdSense Live Crowd Monitoring"
+
                 class="live-video"
+
                 id="live-video"
+
                 src="{{ url_for('video_feed') }}"
+
             />
 
-
             <div
-                class="video-source-badge"
-                id="video-source-badge"
-            >
-                LIVE CAMERA
-            </div>
 
+                class="video-source-badge"
+
+                id="video-source-badge"
+
+            >
+
+                LIVE CAMERA
+
+            </div>
 
         </div>
 
-
     </section>
 
-
     <!-- ===================================================
+
          CROWD RISK
+
     =================================================== -->
 
     <section class="panel risk-panel">
 
-
         <div class="panel-header">
 
             <div>
 
                 <span class="eyebrow">
+
                     LIVE ANALYSIS
+
                 </span>
 
                 <h2>
+
                     Crowd Risk
+
                 </h2>
 
             </div>
 
         </div>
 
-
         <div class="risk-grid">
-
 
             <!-- ZONE A -->
 
             <div
-                class="risk-card low"
-                id="zone-a-card"
-            >
 
+                class="risk-card low"
+
+                id="zone-a-card"
+
+            >
 
                 <div class="risk-card-header">
 
                     <span>
+
                         Zone A
+
                     </span>
 
                     <strong id="zone-a-risk">
+
                         LOW Risk
+
                     </strong>
 
                 </div>
-
 
                 <div class="risk-number">
 
                     <span id="zone-a-count">
+
                         0
+
                     </span>
 
                     <small>
+
                         people
+
                     </small>
 
                 </div>
 
-
                 <div class="occupancy-row">
 
                     <span>
+
                         Occupancy
+
                     </span>
 
                     <span id="zone-a-occupancy">
+
                         0%
+
                     </span>
 
                 </div>
-
 
                 <div class="progress-track">
 
                     <div
+
                         class="progress-fill"
+
                         id="zone-a-progress"
+
                         style="width: 0%;"
+
                     ></div>
 
                 </div>
+                <div class="zone-diagnostics" aria-label="Zone A congestion diagnostics">
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Average Speed</span><strong class="zone-diagnostic-value" id="zone-a-speed">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Occupancy Risk</span><strong class="zone-diagnostic-value" id="zone-a-occupancy-risk">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Congestion Risk</span><strong class="zone-diagnostic-value" id="zone-a-congestion-risk">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Speed Threshold</span><strong class="zone-diagnostic-value" id="zone-a-speed-threshold">--</strong></div>
+                </div>
 
             </div>
-
 
             <!-- ZONE B -->
 
             <div
-                class="risk-card low"
-                id="zone-b-card"
-            >
 
+                class="risk-card low"
+
+                id="zone-b-card"
+
+            >
 
                 <div class="risk-card-header">
 
                     <span>
+
                         Zone B
+
                     </span>
 
                     <strong id="zone-b-risk">
+
                         LOW Risk
+
                     </strong>
 
                 </div>
-
 
                 <div class="risk-number">
 
                     <span id="zone-b-count">
+
                         0
+
                     </span>
 
                     <small>
+
                         people
+
                     </small>
 
                 </div>
 
-
                 <div class="occupancy-row">
 
                     <span>
+
                         Occupancy
+
                     </span>
 
                     <span id="zone-b-occupancy">
+
                         0%
+
                     </span>
 
                 </div>
-
 
                 <div class="progress-track">
 
                     <div
+
                         class="progress-fill"
+
                         id="zone-b-progress"
+
                         style="width: 0%;"
+
                     ></div>
 
                 </div>
+                <div class="zone-diagnostics" aria-label="Zone B congestion diagnostics">
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Average Speed</span><strong class="zone-diagnostic-value" id="zone-b-speed">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Occupancy Risk</span><strong class="zone-diagnostic-value" id="zone-b-occupancy-risk">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Congestion Risk</span><strong class="zone-diagnostic-value" id="zone-b-congestion-risk">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Speed Threshold</span><strong class="zone-diagnostic-value" id="zone-b-speed-threshold">--</strong></div>
+                </div>
 
             </div>
-
 
             <!-- ZONE C -->
 
             <div
-                class="risk-card low"
-                id="zone-c-card"
-            >
 
+                class="risk-card low"
+
+                id="zone-c-card"
+
+            >
 
                 <div class="risk-card-header">
 
                     <span>
+
                         Zone C
+
                     </span>
 
                     <strong id="zone-c-risk">
+
                         LOW Risk
+
                     </strong>
 
                 </div>
 
-
                 <div class="risk-number">
 
                     <span id="zone-c-count">
+
                         0
+
                     </span>
 
                     <small>
+
                         people
+
                     </small>
 
                 </div>
 
-
                 <div class="occupancy-row">
 
                     <span>
+
                         Occupancy
+
                     </span>
 
                     <span id="zone-c-occupancy">
+
                         0%
+
                     </span>
 
                 </div>
-
 
                 <div class="progress-track">
 
                     <div
+
                         class="progress-fill"
+
                         id="zone-c-progress"
+
                         style="width: 0%;"
+
                     ></div>
 
+                </div>
+                <div class="zone-diagnostics" aria-label="Zone C congestion diagnostics">
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Average Speed</span><strong class="zone-diagnostic-value" id="zone-c-speed">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Occupancy Risk</span><strong class="zone-diagnostic-value" id="zone-c-occupancy-risk">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Congestion Risk</span><strong class="zone-diagnostic-value" id="zone-c-congestion-risk">--</strong></div>
+                    <div class="zone-diagnostic"><span class="zone-diagnostic-label">Speed Threshold</span><strong class="zone-diagnostic-value" id="zone-c-speed-threshold">--</strong></div>
                 </div>
 
             </div>
 
-
         </div>
 
     </section>
 
-
     <!-- ===================================================
+
          SELECTED PERSON
+
     =================================================== -->
 
     <section class="panel person-panel">
 
-
         <div class="panel-header">
-
 
             <div>
 
                 <span class="eyebrow">
+
                     PERSON-SPECIFIC ANALYSIS
+
                 </span>
 
                 <h2>
+
                     Selected Person
+
                 </h2>
 
             </div>
 
-
             <div class="person-selector">
 
-
                 <select
+
                     aria-label="Select tracked person"
+
                     id="person-selector"
+
                 >
 
                     <option value="AUTO">
+
                         AUTO - Highest Risk
+
                     </option>
 
                 </select>
 
-
                 <span
-                    class="person-id"
-                    id="person-id"
-                >
-                    ID #--
-                </span>
 
+                    class="person-id"
+
+                    id="person-id"
+
+                >
+
+                    ID #--
+
+                </span>
 
             </div>
 
-
         </div>
-
 
         <div class="person-details">
 
-
             <div class="detail-item">
 
                 <span>
+
                     Current Zone
+
                 </span>
 
                 <strong id="current-zone">
+
                     --
+
                 </strong>
 
             </div>
 
-
             <div class="detail-item">
 
                 <span>
+
                     Movement
+
                 </span>
 
                 <strong id="movement">
+
                     --
+
                 </strong>
 
             </div>
 
-
             <div class="detail-item">
 
                 <span>
+
                     Target Zone
+
                 </span>
 
                 <strong id="target-zone">
+
                     --
+
                 </strong>
 
             </div>
-
 
             <div class="detail-item">
 
                 <span>
+
                     Person Risk
+
                 </span>
 
                 <strong id="person-risk">
+
                     --
+
                 </strong>
 
             </div>
 
-
         </div>
 
-
     </section>
+
         <!-- ===================================================
+
          LOWER GRID
+
     =================================================== -->
 
     <section class="dashboard-lower-grid">
 
-
         <!-- ===============================================
+
              IMMEDIATE SAFE DIRECTION
+
         ================================================ -->
 
         <section class="panel direction-panel">
-
 
             <div class="panel-header">
 
                 <div>
 
                     <span class="eyebrow">
+
                         CAMERA-LEVEL GUIDANCE
+
                     </span>
 
                     <h2>
+
                         Immediate Safe Direction
+
                     </h2>
 
                 </div>
 
             </div>
 
-
             <div class="direction-content">
 
-
                 <div
-                    class="direction-arrow"
-                    id="direction-arrow"
-                >
-                    •
-                </div>
 
+                    class="direction-arrow"
+
+                    id="direction-arrow"
+
+                >
+
+                    •
+
+                </div>
 
                 <div class="direction-information">
 
-
                     <span>
+
                         Recommended Movement
+
                     </span>
 
-
                     <strong id="safe-direction">
-                        --
-                    </strong>
 
+                        --
+
+                    </strong>
 
                     <p>
 
                         Recommended Zone:
 
                         <span id="safe-zone">
+
                             --
+
                         </span>
 
                     </p>
 
-
                 </div>
-
 
             </div>
 
-
         </section>
 
-
         <!-- ===============================================
+
              SYSTEM PERFORMANCE
+
         ================================================ -->
 
         <section class="panel performance-panel">
-
 
             <div class="panel-header">
 
                 <div>
 
                     <span class="eyebrow">
+
                         SYSTEM STATUS
+
                     </span>
 
                     <h2>
+
                         Performance
+
                     </h2>
 
                 </div>
 
             </div>
 
-
             <div class="performance-grid">
-
 
                 <div class="performance-item">
 
                     <span>
+
                         Processing FPS
+
                     </span>
 
                     <strong id="fps">
+
                         0.00
+
                     </strong>
 
                 </div>
 
-
                 <div class="performance-item">
 
                     <span>
+
                         Latency
+
                     </span>
 
                     <strong id="latency">
+
                         0.0 ms
+
                     </strong>
 
                 </div>
 
-
                 <div class="performance-item">
 
                     <span>
+
                         Detector
+
                     </span>
 
                     <strong>
+
                         RT-DETR
+
                     </strong>
 
                 </div>
-
 
                 <div class="performance-item">
 
                     <span>
+
                         Tracker
+
                     </span>
 
                     <strong>
+
                         DeepSORT
+
                     </strong>
 
                 </div>
-
 
             </div>
 
-
         </section>
-
 
     </section>
 
-
     <!-- ===================================================
+
          GLOBAL SAFE ROUTE
+
     =================================================== -->
 
     <section class="panel navigation-panel">
 
-
         <div class="panel-header">
-
 
             <div>
 
                 <span class="eyebrow">
+
                     VENUE-LEVEL CROWD-AWARE A*
+
                 </span>
 
                 <h2>
+
                     Global Safe Route
+
                 </h2>
 
             </div>
-
 
             <span class="route-status">
 
                 Route:
 
                 <strong id="route-status-text">
+
                     --
+
                 </strong>
 
             </span>
 
-
         </div>
 
-
         <!-- ===============================================
+
              VENUE GRAPH
+
         ================================================ -->
 
         <div class="venue-graph">
 
-
             <svg
-                aria-hidden="true"
-                class="route-edges"
-                preserveAspectRatio="none"
-                viewBox="0 0 700 260"
-            >
 
+                aria-hidden="true"
+
+                class="route-edges"
+
+                preserveAspectRatio="none"
+
+                viewBox="0 0 700 260"
+
+            >
 
                 <!-- MAIN CORRIDOR -->
 
                 <line
+
                     class="map-edge"
+
                     id="edge-a-b"
+
                     x1="80"
+
                     x2="250"
+
                     y1="70"
+
                     y2="70"
+
                 ></line>
 
-
                 <line
+
                     class="map-edge"
+
                     id="edge-b-c"
-                    x1="250"
-                    x2="420"
-                    y1="70"
-                    y2="70"
-                ></line>
 
+                    x1="250"
+
+                    x2="420"
+
+                    y1="70"
+
+                    y2="70"
+
+                ></line>
 
                 <line
-                    class="map-edge"
-                    id="edge-c-exit"
-                    x1="420"
-                    x2="610"
-                    y1="70"
-                    y2="70"
-                ></line>
 
+                    class="map-edge"
+
+                    id="edge-c-exit"
+
+                    x1="420"
+
+                    x2="610"
+
+                    y1="70"
+
+                    y2="70"
+
+                ></line>
 
                 <!-- ALTERNATE SAFE CORRIDOR -->
 
                 <line
+
                     class="map-edge"
+
                     id="edge-a-d"
+
                     x1="80"
+
                     x2="160"
+
                     y1="70"
+
                     y2="200"
+
                 ></line>
 
-
                 <line
+
                     class="map-edge"
+
                     id="edge-d-e"
-                    x1="160"
-                    x2="450"
-                    y1="200"
-                    y2="200"
-                ></line>
 
+                    x1="160"
+
+                    x2="450"
+
+                    y1="200"
+
+                    y2="200"
+
+                ></line>
 
                 <line
-                    class="map-edge"
-                    id="edge-e-exit"
-                    x1="450"
-                    x2="610"
-                    y1="200"
-                    y2="70"
-                ></line>
 
+                    class="map-edge"
+
+                    id="edge-e-exit"
+
+                    x1="450"
+
+                    x2="610"
+
+                    y1="200"
+
+                    y2="70"
+
+                ></line>
 
                 <!-- CROSS CONNECTIONS -->
 
                 <line
-                    class="map-edge"
-                    id="edge-b-e"
-                    x1="250"
-                    x2="450"
-                    y1="70"
-                    y2="200"
-                ></line>
 
+                    class="map-edge"
+
+                    id="edge-b-e"
+
+                    x1="250"
+
+                    x2="450"
+
+                    y1="70"
+
+                    y2="200"
+
+                ></line>
 
                 <line
+
                     class="map-edge"
+
                     id="edge-c-e"
+
                     x1="420"
+
                     x2="450"
+
                     y1="70"
+
                     y2="200"
+
                 ></line>
 
-
             </svg>
-
 
             <!-- MAIN CORRIDOR LABEL -->
 
             <div class="graph-caption top-caption">
-                Main Corridor
-            </div>
 
+                Main Corridor
+
+            </div>
 
             <!-- ALTERNATE CORRIDOR LABEL -->
 
             <div class="graph-caption bottom-caption">
+
                 Alternate Safe Corridor
+
             </div>
 
-
             <!-- =================================================
+
                  MAP NODES
 
                  A / B / C = Camera monitored zones
+
                  D / E     = Venue navigation nodes
+
                  ================================================= -->
 
-
             <div
+
                 class="graph-node node-a"
+
                 id="map-node-a"
+
                 title="Camera Zone A"
+
             >
+
                 A
+
             </div>
 
-
             <div
+
                 class="graph-node node-b"
+
                 id="map-node-b"
+
                 title="Camera Zone B"
+
             >
+
                 B
+
             </div>
 
-
             <div
+
                 class="graph-node node-c"
+
                 id="map-node-c"
+
                 title="Camera Zone C"
+
             >
+
                 C
+
             </div>
 
-
             <div
+
                 class="graph-node node-d"
+
                 id="map-node-d"
+
                 title="Alternate Corridor Entry"
+
             >
+
                 D
+
             </div>
 
-
             <div
+
                 class="graph-node node-e"
-                id="map-node-e"
-                title="Exit Junction"
-            >
-                E
-            </div>
 
+                id="map-node-e"
+
+                title="Exit Junction"
+
+            >
+
+                E
+
+            </div>
 
             <div
-                class="graph-node exit-node"
-                id="map-node-exit"
-                title="Emergency / Safe Exit"
-            >
-                EXIT
-            </div>
 
+                class="graph-node exit-node"
+
+                id="map-node-exit"
+
+                title="Emergency / Safe Exit"
+
+            >
+
+                EXIT
+
+            </div>
 
         </div>
 
-
         <!-- ===============================================
+
              MAP NODE MEANING
+
         ================================================ -->
 
         <div class="map-node-legend">
 
             <span>
+
                 <strong>A / B / C</strong>
+
                 =
+
                 Camera Zones
+
             </span>
 
             <span class="legend-separator">
+
                 •
+
             </span>
 
             <span>
+
                 <strong>D</strong>
+
                 =
+
                 Alternate Corridor
+
             </span>
 
             <span class="legend-separator">
+
                 •
+
             </span>
 
             <span>
+
                 <strong>E</strong>
+
                 =
+
                 Exit Junction
+
             </span>
 
         </div>
 
-
         <!-- ===============================================
+
              ROUTE INFORMATION
+
         ================================================ -->
 
         <div class="route-information">
 
-
             <div class="route-info-item">
 
                 <span>
+
                     Current Map Node
+
                 </span>
 
                 <strong id="map-node">
+
                     --
+
                 </strong>
 
             </div>
 
-
             <div
+
                 class="
+
                     route-info-item
+
                     route-path-item
+
                 "
+
             >
 
                 <span>
+
                     Recommended Route
+
                 </span>
 
                 <strong id="route-path">
+
                     Waiting...
+
                 </strong>
 
             </div>
-
 
             <div class="route-info-item">
 
                 <span>
+
                     Dynamic Rerouting
+
                 </span>
 
                 <strong id="rerouting">
+
                     --
+
                 </strong>
 
             </div>
 
-
         </div>
-
 
     </section>
 
-
 </main>
 
-
 <!-- =======================================================
+
      FOOTER
-======================================================= -->
+
+\======================================================= -->
 
 <footer class="footer">
 
-
     <span>
+
         CrowdSense
-    </span>
 
+    </span>
 
     <span>
-        RT-DETR • DeepSORT • Crowd Risk • Crowd-Aware A*
-    </span>
 
+        RT-DETR • DeepSORT • Crowd Risk • Crowd-Aware A*
+
+    </span>
 
 </footer>
 
-
 <!-- =======================================================
+
      JAVASCRIPT
-======================================================= -->
+
+\======================================================= -->
 
 <script
-    src="{{ url_for('static', filename='dashboard.js') }}"
-></script>
 
+    src="{{ url_for('static', filename='dashboard.js') }}"
+
+></script>
 
 </body>
 

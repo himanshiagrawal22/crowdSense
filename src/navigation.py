@@ -8,12 +8,14 @@ class CrowdAwareAStar:
         self.coordinates = coordinates
         self.risk_weight = risk_weight
 
+        
         self.risk_penalties = {
             "LOW": 0,
             "MEDIUM": 5,
-            "HIGH": 20,
+            "HIGH": 50,
             "UNKNOWN": 10
         }
+
 
     def heuristic(self, node, goal):
         x1, y1 = self.coordinates[node]
@@ -35,8 +37,12 @@ class CrowdAwareAStar:
 
         # D, E, Entrance and Exit currently have
         # no CCTV crowd-risk information.
+      
+        # Nodes without CCTV coverage have unknown crowd risk.
+        # Do not automatically classify them as safe.
         if zone is None:
-            return "LOW"
+            return "UNKNOWN"
+
 
         return zone_risks.get(
             zone, {}

@@ -3,6 +3,8 @@ import sys
 import cv2
 import time
 import threading
+from collections import defaultdict
+import math
 
 from flask import (
     Flask,
@@ -72,7 +74,7 @@ CAMERA_INDEX = 0
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
 
-IMAGE_SIZE = 640
+IMAGE_SIZE = 416
 
 GOAL_NODE = "Exit"
 
@@ -134,8 +136,9 @@ input_state = {
 # ============================================================
 
 detector = PersonDetector(
-    confidence=0.25,
-    image_size=IMAGE_SIZE
+    model_path="src/rtdetr-l_openvino_model",
+    confidence=0.5,
+    image_size=320
 )
 
 tracker = PersonTracker()
@@ -829,7 +832,8 @@ def get_zone_anchor(bbox, frame_width, frame_height):
 def analyze_frame(
     frame,
     zone_manager,
-    source_mode
+    source_mode,
+    frame_timestamp=None
 ):
 
     """
@@ -886,13 +890,27 @@ def analyze_frame(
         # ====================================================
         # DEEPSORT
         # ====================================================
+        # RT-DETR timing
+        detection_start = time.perf_counter()
 
-        tracks = (
+        detections = detector.detect_for_tracking(frame)
 
-            tracker.update(
-                detections,
-                frame
-            )
+        detection_ms = (
+            time.perf_counter() - detection_start
+        ) * 1000
+
+        # DeepSORT timing
+        tracking_start = time.perf_counter()
+
+        tracks = tracker.update(detections, frame)
+
+        tracking_ms = (
+            time.perf_counter() - tracking_start
+        ) * 1000
+
+        print(
+            f"[Performance] RT-DETR: {detection_ms:.1f} ms | "
+            f"DeepSORT: {tracking_ms:.1f} ms"
         )
 
 
@@ -954,12 +972,11 @@ def analyze_frame(
 
             trajectory_center = (
 
-                trajectory_manager.update(
-
-                    track_id,
-
-                    bbox
-                )
+               trajectory_manager.update(
+    track_id,
+    bbox,
+   timestamp=frame_timestamp
+)
             )
 
 
@@ -1022,6 +1039,12 @@ def analyze_frame(
             )
 
 
+            # Speed in pixels/second, calculated from timestamped trajectories.
+            # Missing history must not be treated as zero speed.
+            person_speed = trajectory_manager.get_speed(track_id)
+            if not isinstance(person_speed, (int, float)) or not math.isfinite(person_speed):
+                person_speed = None
+
             tracked_people.append({
 
                 "track_id":
@@ -1043,7 +1066,10 @@ def analyze_frame(
                     zone_status,
 
                 "direction":
-                    direction
+                    direction,
+
+                "speed":
+                    person_speed
             })
 
 
@@ -1060,13 +1086,35 @@ def analyze_frame(
 
 
         # ====================================================
+        # ZONE AVERAGE MOVEMENT SPEED (PIXELS / SECOND)
+        # ====================================================
+
+        zone_speed_samples = defaultdict(list)
+
+        for person in tracked_people:
+            zone_name = person["current_zone"]
+            speed = person["speed"]
+            if zone_name in VALID_ZONES and speed is not None:
+                zone_speed_samples[zone_name].append(speed)
+
+        zone_speeds = {
+            zone_name: (
+                sum(zone_speed_samples[zone_name]) / len(zone_speed_samples[zone_name])
+                if zone_speed_samples[zone_name]
+                else None
+            )
+            for zone_name in VALID_ZONES
+        }
+
+        # ====================================================
         # ZONE CROWD RISK
         # ====================================================
 
         zone_risks = (
 
             risk_manager.calculate_all_zones(
-                zone_counts
+                zone_counts,
+                zone_speeds=zone_speeds
             )
         )
 
@@ -1404,7 +1452,12 @@ def analyze_frame(
                         "occupancy_ratio",
 
                         0.0
-                    )
+                    ),
+
+                "average_speed": risk_info.get("average_speed"),
+                "speed_threshold": risk_info.get("speed_threshold"),
+                "occupancy_risk": risk_info.get("occupancy_risk", "UNKNOWN"),
+                "congestion_risk": risk_info.get("congestion_risk", "UNKNOWN")
             }
 
 
@@ -2239,7 +2292,8 @@ class LiveCameraService:
 
                         self.zone_manager,
 
-                        "CAMERA"
+                        "CAMERA",
+                        frame_timestamp=time.perf_counter()
                     )
                 )
 
@@ -2937,11 +2991,15 @@ def generate_recorded_video_frames(
             try:
 
 
-                result = analyze_frame(
-                    frame,
-                    zone_manager,
-                    "VIDEO"
-                )
+               result = analyze_frame(
+    frame,
+    zone_manager,
+    "VIDEO",
+    frame_timestamp=(
+        (cap.get(cv2.CAP_PROP_POS_FRAMES) - 1)
+        / source_fps
+    )
+)
 
 
             except Exception as error:
