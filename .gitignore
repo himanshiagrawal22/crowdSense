@@ -26,3 +26,26 @@ src/rtdetr-l_openvino_model/
 
 # External evaluation repository
 TrackEval/
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.venv/
+
+# Model weights
+*.pt
+*.pth
+
+# Generated OpenVINO models
+**/rtdetr-l_openvino_model/
+**/rtdetr-l_480_openvino_model/
+**/mobilenet_openvino_model/
+**/mobilenet_int8_model/
+
+# Uploaded videos
+data/uploads/
+
+# Environment variables
+.env

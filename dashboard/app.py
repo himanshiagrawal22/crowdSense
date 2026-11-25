@@ -74,7 +74,7 @@ CAMERA_INDEX = 0
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
 
-IMAGE_SIZE = 416
+IMAGE_SIZE = 640
 
 GOAL_NODE = "Exit"
 
@@ -136,9 +136,12 @@ input_state = {
 # ============================================================
 
 detector = PersonDetector(
-    model_path="src/rtdetr-l_openvino_model",
-    confidence=0.5,
-    image_size=320
+    model_path=os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "rtdetr-l_openvino_model"
+    ),
+    confidence=0.15,
+    image_size=IMAGE_SIZE
 )
 
 tracker = PersonTracker()
@@ -870,27 +873,13 @@ def analyze_frame(
     )
 
 
-    # Only one source is allowed to modify DeepSORT and
+       # Only one source is allowed to modify DeepSORT and
     # trajectory state at one time.
+    lock_start = time.perf_counter()
     with pipeline_lock:
+        lock_ms = (time.perf_counter() - lock_start) * 1000
 
-
-        # ====================================================
-        # RT-DETR
-        # ====================================================
-
-        detections = (
-
-            detector.detect_for_tracking(
-                frame
-            )
-        )
-
-
-        # ====================================================
-        # DEEPSORT
-        # ====================================================
-        # RT-DETR timing
+        # RT-DETR detection
         detection_start = time.perf_counter()
 
         detections = detector.detect_for_tracking(frame)
@@ -899,7 +888,7 @@ def analyze_frame(
             time.perf_counter() - detection_start
         ) * 1000
 
-        # DeepSORT timing
+        # DeepSORT tracking
         tracking_start = time.perf_counter()
 
         tracks = tracker.update(detections, frame)
@@ -907,6 +896,12 @@ def analyze_frame(
         tracking_ms = (
             time.perf_counter() - tracking_start
         ) * 1000
+
+        print(
+            f"Raw detections: {len(detections)} | "
+            f"Confirmed active tracks: "
+            f"{sum(t.is_confirmed() and t.time_since_update == 0 for t in tracks)}"
+        )
 
         print(
             f"[Performance] RT-DETR: {detection_ms:.1f} ms | "
@@ -918,6 +913,7 @@ def analyze_frame(
         # TRACKED PEOPLE
         # ====================================================
 
+        trajectory_start = time.perf_counter()
         person_centers = []
 
         tracked_people = []
@@ -1077,6 +1073,8 @@ def analyze_frame(
         # ZONE COUNTS
         # ====================================================
 
+        trajectory_ms = (time.perf_counter() - trajectory_start) * 1000
+        risk_start = time.perf_counter()
         zone_counts = (
 
             zone_manager.count_people(
@@ -1123,6 +1121,8 @@ def analyze_frame(
         # PERSON-SPECIFIC ANALYSIS
         # ====================================================
 
+        risk_ms = (time.perf_counter() - risk_start) * 1000
+        person_analysis_start = time.perf_counter()
         analyzed_people = []
 
 
@@ -1271,6 +1271,8 @@ def analyze_frame(
         # GLOBAL CROWD-AWARE NAVIGATION
         # ====================================================
 
+        person_analysis_ms = (time.perf_counter() - person_analysis_start) * 1000
+        navigation_start = time.perf_counter()
         navigation_data = None
 
 
@@ -1368,6 +1370,7 @@ def analyze_frame(
         # PERFORMANCE
         # ====================================================
 
+        navigation_ms = (time.perf_counter() - navigation_start) * 1000
         processing_time = (
 
             time.perf_counter()
@@ -1399,6 +1402,19 @@ def analyze_frame(
             1000.0
         )
 
+
+        print(
+            "\n[Detailed Performance]\n"
+            f"Pipeline Lock : {lock_ms:.1f} ms\n"
+            f"RT-DETR       : {detection_ms:.1f} ms\n"
+            f"DeepSORT      : {tracking_ms:.1f} ms\n"
+            f"Trajectory    : {trajectory_ms:.1f} ms\n"
+            f"Zone Risk     : {risk_ms:.1f} ms\n"
+            f"Person Risk   : {person_analysis_ms:.1f} ms\n"
+            f"Navigation    : {navigation_ms:.1f} ms\n"
+            f"Total Latency : {latency_ms:.1f} ms\n"
+            f"FPS           : {fps:.2f}\n"
+        )
 
         # ====================================================
         # DASHBOARD ZONE DATA
